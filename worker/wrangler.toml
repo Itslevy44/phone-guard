@@ -1,0 +1,8 @@
+name = "phoneguard-command-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-16"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "phoneguard-1e5da"
+WEB_ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:5174,http://localhost:5175,http://localhost:5176"

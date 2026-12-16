@@ -1,0 +1,175 @@
+package com.phoneguard.app.service
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import com.phoneguard.app.data.dashboard.DeviceCommand
+import com.phoneguard.app.data.dashboard.FirebaseDashboardRepository
+import com.phoneguard.app.data.dashboard.InstallationIdentity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+class PhoneGuardMessagingService : FirebaseMessagingService() {
+  private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val firestore by lazy { FirebaseFirestore.getInstance() }
+
+  override fun onNewToken(token: String) {
+    serviceScope.launch {
+      try {
+        FirebaseDashboardRepository(applicationContext)
+          .saveMessagingTokenForCurrentUser(token)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (exception: Exception) {
+        Log.e(TAG, "Could not save refreshed messaging token; registration will retry.", exception)
+      }
+    }
+  }
+
+  override fun onMessageReceived(message: RemoteMessage) {
+    val data = message.data
+    val ownerUid = data[KEY_OWNER_UID] ?: return
+    val deviceId = data[KEY_DEVICE_ID] ?: return
+    val commandId = data[KEY_COMMAND_ID] ?: return
+    val command =
+      DeviceCommand.entries.firstOrNull { it.wireValue == data[KEY_COMMAND] } ?: return
+
+    serviceScope.launch {
+      try {
+        handleCommand(ownerUid, deviceId, commandId, command)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (exception: Exception) {
+        Log.e(TAG, "Could not process remote device command.", exception)
+        acknowledge(ownerUid, deviceId, commandId, "failed", "The target phone could not process this command.")
+      }
+    }
+  }
+
+  override fun onDestroy() {
+    serviceScope.cancel()
+    super.onDestroy()
+  }
+
+  private suspend fun handleCommand(
+    ownerUid: String,
+    deviceId: String,
+    commandId: String,
+    command: DeviceCommand,
+  ) {
+    if (FirebaseAuth.getInstance().currentUser?.uid != ownerUid) {
+      acknowledge(ownerUid, deviceId, commandId, "failed", "The target phone is not signed in to this account.")
+      return
+    }
+    if (InstallationIdentity.get(applicationContext) != deviceId) {
+      acknowledge(ownerUid, deviceId, commandId, "failed", "The command does not match this app installation.")
+      return
+    }
+
+    val deviceRef = firestore.collection(USERS_COLLECTION)
+      .document(ownerUid)
+      .collection(DEVICES_COLLECTION)
+      .document(deviceId)
+    val device = deviceRef.get().await()
+    if (!device.exists() || device.getString("installationId") != deviceId) {
+      acknowledge(ownerUid, deviceId, commandId, "failed", "This installation is no longer registered.")
+      return
+    }
+    if (
+      command !in STOP_COMMANDS &&
+        device.getBoolean("remoteProtectionEnabled") != true
+    ) {
+      acknowledge(ownerUid, deviceId, commandId, "failed", "Remote protection is not enabled on this phone.")
+      return
+    }
+
+    when (command) {
+      DeviceCommand.START_LOST_MODE -> {
+        if (!hasBackgroundLocationPermission()) {
+          acknowledge(
+            ownerUid,
+            deviceId,
+            commandId,
+            "failed",
+            "Allow all the time location access is required for remote Lost Mode.",
+          )
+          return
+        }
+        LostModeLocationService.startFromRemote(applicationContext, ownerUid)
+      }
+      DeviceCommand.STOP_LOST_MODE -> LostModeLocationService.stop(applicationContext)
+      DeviceCommand.TRIGGER_ALARM -> {
+        if (!areNotificationsEnabled()) {
+          acknowledge(ownerUid, deviceId, commandId, "failed", "Notifications are disabled on this phone.")
+          return
+        }
+        AntiTheftAlarmService.start(applicationContext, ownerUid)
+      }
+      DeviceCommand.STOP_ALARM -> AntiTheftAlarmService.stop(applicationContext, ownerUid)
+    }
+
+    when (command) {
+      DeviceCommand.START_LOST_MODE -> deviceRef.update("isLostModeActive", true).await()
+      DeviceCommand.STOP_LOST_MODE -> deviceRef.update("isLostModeActive", false).await()
+      DeviceCommand.TRIGGER_ALARM -> deviceRef.update("isAlarmActive", true).await()
+      DeviceCommand.STOP_ALARM -> deviceRef.update("isAlarmActive", false).await()
+    }
+    acknowledge(ownerUid, deviceId, commandId, "delivered", null)
+  }
+
+  private suspend fun acknowledge(
+    ownerUid: String,
+    deviceId: String,
+    commandId: String,
+    status: String,
+    failureReason: String?,
+  ) {
+    if (FirebaseAuth.getInstance().currentUser?.uid != ownerUid) return
+
+    val commandRef =
+      firestore.collection(USERS_COLLECTION)
+        .document(ownerUid)
+        .collection(DEVICES_COLLECTION)
+        .document(deviceId)
+        .collection(COMMANDS_COLLECTION)
+        .document(commandId)
+    val update = mutableMapOf<String, Any>(
+      "status" to status,
+      "completedAt" to FieldValue.serverTimestamp(),
+    )
+    if (failureReason != null) update["failureReason"] = failureReason
+    commandRef.update(update).await()
+  }
+
+  private fun hasBackgroundLocationPermission(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+      checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+  private fun areNotificationsEnabled(): Boolean =
+    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+  private companion object {
+    const val TAG = "PhoneGuardMessaging"
+    const val KEY_OWNER_UID = "ownerUid"
+    const val KEY_DEVICE_ID = "deviceId"
+    const val KEY_COMMAND_ID = "commandId"
+    const val KEY_COMMAND = "command"
+    const val USERS_COLLECTION = "users"
+    const val DEVICES_COLLECTION = "devices"
+    const val COMMANDS_COLLECTION = "commands"
+    val STOP_COMMANDS = setOf(DeviceCommand.STOP_LOST_MODE, DeviceCommand.STOP_ALARM)
+  }
+}
