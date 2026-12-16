@@ -238,27 +238,61 @@ fun MainScreen(
 
   Scaffold(
     modifier = modifier,
+    containerColor = MaterialTheme.colorScheme.background,
     topBar = {
       TopAppBar(
+        colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+          containerColor = MaterialTheme.colorScheme.surface,
+          titleContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
         title = {
-          Column {
-            Text("PhoneGuard", fontWeight = FontWeight.Bold)
-            Text(
-              "Device security",
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color = MaterialTheme.colorScheme.primary,
+            ) {
+              Text(
+                "P",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+            Column {
+              Text("PhoneGuard", fontWeight = FontWeight.Bold)
+              Text(
+                "Your personal security",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         },
       )
     },
     bottomBar = {
-      NavigationBar {
+      NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+      ) {
         DashboardTab.entries.forEach { tab ->
           NavigationBarItem(
             selected = selectedTab == tab,
             onClick = { selectedTab = tab },
-            icon = {},
+            icon = {
+              Text(
+                when (tab) {
+                  DashboardTab.OVERVIEW -> "⌂"
+                  DashboardTab.DEVICES -> "▣"
+                  DashboardTab.ACCOUNT -> "◉"
+                },
+                style = MaterialTheme.typography.titleMedium,
+              )
+            },
             label = { Text(tab.label) },
           )
         }
@@ -282,7 +316,7 @@ fun MainScreen(
               text = "Hello, ${account.fullName.substringBefore(' ').ifBlank { "there" }}",
               style = MaterialTheme.typography.headlineMedium,
               fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.secondary,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
               text = "Here’s the security status of your devices.",
@@ -315,7 +349,7 @@ fun MainScreen(
               "My devices",
               style = MaterialTheme.typography.titleLarge,
               fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.secondary,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Row {
               TextButton(
@@ -887,40 +921,95 @@ private fun DeviceCard(
       modifier = Modifier.fillMaxWidth().padding(18.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text(device.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-      if (device.isThisDevice) {
-        Text(
-          "This device",
-          color = MaterialTheme.colorScheme.primary,
-          style = MaterialTheme.typography.labelLarge,
-        )
-      }
       val modelName = listOfNotNull(device.manufacturer, device.model).joinToString(" ")
-      if (modelName.isNotBlank()) {
-        Text(modelName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(15.dp),
+          color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+          Box(
+            modifier = Modifier.size(54.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              "▣",
+              color = MaterialTheme.colorScheme.primary,
+              style = MaterialTheme.typography.headlineSmall,
+            )
+          }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+          Text(device.name, style = MaterialTheme.typography.titleMedium)
+          if (modelName.isNotBlank()) {
+            Text(modelName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+        if (device.isThisDevice) {
+          Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+          ) {
+            Text(
+              "THIS DEVICE",
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+              color = MaterialTheme.colorScheme.primary,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+        }
       }
-      device.lastLocation?.let { location ->
-        Text(
-          "Last known location (not live)",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.secondary,
-        )
-        Text(
-          String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude),
-          style = MaterialTheme.typography.bodyMedium,
-        )
-        device.locationUpdatedAt?.let { updatedAt ->
+      Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+      ) {
+        Column(
+          modifier = Modifier.padding(15.dp),
+          verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
           Text(
-            "Updated ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(updatedAt)}",
-            style = MaterialTheme.typography.bodySmall,
+            "LAST KNOWN LOCATION",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+          )
+          device.lastLocation?.let { location ->
+            Text(
+              String.format(Locale.US, "%.5f, %.5f", location.latitude, location.longitude),
+              style = MaterialTheme.typography.titleMedium,
+            )
+            device.locationUpdatedAt?.let { updatedAt ->
+              Text(
+                "Updated ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(updatedAt)} · Not live",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          } ?: Text(
+            "No location shared yet",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
-      } ?: Text(
-        "No location recorded",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      }
+      if (device.isLostModeActive || device.isAlarmActive) {
+        Row(
+          modifier = Modifier.padding(top = 4.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          if (device.isLostModeActive) {
+            StatusChip(label = "Lost Mode active", color = MaterialTheme.colorScheme.tertiary)
+          }
+          if (device.isAlarmActive) {
+            StatusChip(label = "Alarm active", color = MaterialTheme.colorScheme.tertiary)
+          }
+        }
+      }
       if (device.isThisDevice) {
         OutlinedButton(
           onClick = onUpdateLocation,
@@ -936,22 +1025,24 @@ private fun DeviceCard(
         ) {
           Text(if (isLostModeActive) "Stop Lost Mode" else "Enable Lost Mode")
         }
-        OutlinedButton(
-          onClick = onRemoteProtectionClick,
-          enabled = !isBusy,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(
-            if (device.remoteProtectionEnabled) "Disable Remote Protection"
-            else "Enable Remote Protection",
-          )
-        }
-        OutlinedButton(
-          onClick = onScreenLockClick,
-          enabled = !isBusy,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(if (device.remoteLockEnabled) "Disable Remote Screen Lock" else "Set up Remote Screen Lock")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(
+            onClick = onRemoteProtectionClick,
+            enabled = !isBusy,
+            modifier = Modifier.weight(1f),
+          ) {
+            Text(
+              if (device.remoteProtectionEnabled) "Protection on"
+              else "Enable protection",
+            )
+          }
+          OutlinedButton(
+            onClick = onScreenLockClick,
+            enabled = !isBusy,
+            modifier = Modifier.weight(1f),
+          ) {
+            Text(if (device.remoteLockEnabled) "Screen lock on" else "Set up screen lock")
+          }
         }
         Text(
           when {
@@ -977,18 +1068,11 @@ private fun DeviceCard(
           }
         }
       }
-      Text(
-        if (device.remoteProtectionEnabled) "Remote Protection enabled"
-        else "Remote Protection not enabled on this phone",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      StatusChip(
+        label = if (device.remoteProtectionEnabled) "Remote Protection enabled" else "Remote Protection off",
+        color = if (device.remoteProtectionEnabled) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      if (device.isLostModeActive) {
-        Text("Lost Mode active", color = MaterialTheme.colorScheme.error)
-      }
-      if (device.isAlarmActive) {
-        Text("Alarm active", color = MaterialTheme.colorScheme.error)
-      }
       if (device.remoteProtectionEnabled) {
         if (device.remoteLockEnabled) {
           OutlinedButton(
@@ -1043,6 +1127,25 @@ private fun DeviceCard(
         Text(if (isRemoving) "Removing…" else "Remove device")
       }
     }
+  }
+}
+
+@Composable
+private fun StatusChip(
+  label: String,
+  color: androidx.compose.ui.graphics.Color,
+) {
+  Surface(
+    shape = CircleShape,
+    color = color.copy(alpha = 0.1f),
+  ) {
+    Text(
+      label,
+      modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+      color = color,
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = FontWeight.SemiBold,
+    )
   }
 }
 

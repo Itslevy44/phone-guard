@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -39,6 +39,7 @@ internal fun AuthPage(
   Column(
     modifier =
       Modifier.fillMaxSize()
+        .background(MaterialTheme.colorScheme.background)
         .imePadding()
         .verticalScroll(rememberScrollState())
         .padding(horizontal = 24.dp, vertical = 32.dp),
@@ -46,7 +47,7 @@ internal fun AuthPage(
     verticalArrangement = Arrangement.Center,
   ) {
     Surface(
-      shape = CircleShape,
+      shape = RoundedCornerShape(18.dp),
       color = MaterialTheme.colorScheme.primary,
       modifier = Modifier.padding(bottom = 16.dp),
     ) {
@@ -55,7 +56,7 @@ internal fun AuthPage(
         color = MaterialTheme.colorScheme.onPrimary,
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier.padding(horizontal = 19.dp, vertical = 15.dp),
       )
     }
     Text(

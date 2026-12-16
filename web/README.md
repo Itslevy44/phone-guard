@@ -31,11 +31,11 @@ npm run check
 npm run deploy
 ```
 
-The deployed Worker currently allows `http://localhost:5173`, `http://localhost:5174`, `http://localhost:5175` and `http://localhost:5176` for local work. Vite uses its default port and automatically selects the next available one if needed. If it selects an origin outside this list, add that exact origin to the Worker allowlist and redeploy. After Vercel assigns the production domain, add that exact origin too. Avoid broad wildcard origins.
+The deployed Worker allows `http://localhost:5173`, `http://localhost:5174`, `http://localhost:5175`, `http://localhost:5176`, and `https://phone-guard-lovat.vercel.app`. Vite uses its default port and automatically selects the next available one if needed. If it selects an origin outside this list, add that exact origin to the Worker allowlist and redeploy. Avoid broad wildcard origins.
 
 ## Vercel
 
-Import the repository into Vercel and set **Root Directory** to `web`. Vercel detects Vite; the build command is `npm run build` and output directory is `dist`. Add the same `VITE_` values from `.env.local` as Vercel project environment variables, then redeploy. Add the Vercel domain to Firebase Authentication's authorized domains and the Worker CORS allowlist.
+Import the repository into Vercel and set **Root Directory** to `web`. Vercel detects Vite; the build command is `npm run build` and output directory is `dist`. Add the same `VITE_` values from `.env.local` as Vercel project environment variables, then redeploy. Verify Vercel is deploying the commit containing the latest `web/src/App.tsx` changes. Add the Vercel domain to Firebase Authentication's authorized domains and the Worker CORS allowlist.
 
 ## Behavior and limitations
 

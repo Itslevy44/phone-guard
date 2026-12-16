@@ -24,20 +24,33 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
     primary = primaryDark,
     primaryContainer = primaryContainerDark,
     secondary = secondaryDark,
-    tertiary = tertiaryDark
+    tertiary = tertiaryDark,
+    background = Color(0xFF101813),
+    surface = Color(0xFF17221B),
+    onSurface = Color(0xFFE7F0E9),
+    surfaceVariant = Color(0xFF27352C),
+    onSurfaceVariant = Color(0xFFB6C5BA),
+    outline = Color(0xFF536359),
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = primaryLight,
     primaryContainer = primaryContainerLight,
     secondary = secondaryLight,
-    tertiary = tertiaryLight
+    tertiary = tertiaryLight,
+    background = Color(0xFFF3F7F4),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF17241F),
+    surfaceVariant = Color(0xFFEAF1EC),
+    onSurfaceVariant = Color(0xFF607168),
+    outline = Color(0xFFD5E1D9),
 )
 
 @Composable
@@ -62,4 +75,3 @@ fun PhoneGuardTheme(
         content = content
     )
 }
-

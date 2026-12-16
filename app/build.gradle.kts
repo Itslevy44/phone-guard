@@ -6,7 +6,9 @@ plugins {
 }
 
 val phoneguardCommandWorkerUrl =
-  providers.gradleProperty("PHONEGUARD_COMMAND_WORKER_URL").orElse("").get()
+  providers.gradleProperty("PHONEGUARD_COMMAND_WORKER_URL")
+    .orElse("https://phoneguard-command-relay.kiprotichlevy0.workers.dev")
+    .get()
 
 android {
   namespace = "com.phoneguard.app"

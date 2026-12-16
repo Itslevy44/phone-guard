@@ -175,3 +175,146 @@ h1, h2, h3 { font-family: Manrope, sans-serif; letter-spacing: -.7px; }
   .trust-note { margin-top: 18px; }
   .login-panel { padding: 48px 0; }
 }
+
+/* Refined PhoneGuard visual system */
+:root {
+  color-scheme: light;
+  --ink: #17241f;
+  --muted: #66776d;
+  --green: #0f7a4b;
+  --green-dark: #075c38;
+  --line: #e2eae4;
+  --panel: #ffffff;
+  background: #f3f7f4;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 85% -10%, #dcefe4 0, transparent 34rem),
+    #f3f7f4;
+}
+
+.topbar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 1px 0 #dce6df;
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #178455, #075b38);
+  box-shadow: 0 8px 20px #0f7a4b30;
+}
+
+.dashboard-main { padding-top: 54px; }
+.welcome-row h1 { font-size: clamp(30px, 4vw, 42px); letter-spacing: -1.5px; }
+.eyebrow, .panel-kicker { color: #638171; }
+.secure-pill { box-shadow: 0 5px 16px #17382708; }
+.device-section { margin-top: 44px; }
+.section-heading { margin-bottom: 18px; }
+.section-heading h2 { font-size: 24px; }
+.dashboard-grid { grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+.device-list, .device-card, .empty-card {
+  border-color: #e3ebe5;
+  border-radius: 20px;
+  box-shadow: 0 14px 42px #1c3e2b0a, 0 2px 6px #1c3e2b05;
+}
+.device-list { padding: 10px; }
+.device-list-item { min-height: 64px; border-radius: 13px; transition: background .18s, transform .18s; }
+.device-list-item:hover { background: #f3f8f4; transform: translateX(2px); }
+.device-list-item.selected { background: #eaf5ee; box-shadow: inset 0 0 0 1px #dceee2; }
+.phone-icon, .device-illustration, .location-icon, .action-icon, .empty-icon { border-radius: 14px; }
+.device-illustration { width: 58px; height: 62px; background: linear-gradient(145deg, #eaf6ee, #dcefe3); }
+.device-card { padding: 26px; }
+.state-strip { gap: 14px; }
+.state-cell { min-width: 136px; padding: 11px 13px; border-radius: 13px; background: #f7faf8; }
+.location-card { padding: 17px; border-radius: 15px; background: linear-gradient(135deg, #f8fbf9, #f1f7f3); }
+.location-icon { width: 40px; height: 40px; }
+.control-section, .command-section { margin-top: 26px; padding-top: 23px; }
+.control-heading h3 { font-size: 16px; }
+.control-heading p { font-size: 12px; }
+.relay-note { padding: 7px 10px; border: 1px solid #e4ece6; border-radius: 999px; background: #f8fbf9; }
+.action-grid { gap: 11px; margin-top: 16px; }
+.button { min-height: 48px; border-radius: 12px; font-size: 13px; }
+.button-primary { background: linear-gradient(135deg, #168353, #0b6841); box-shadow: 0 7px 18px #0f7a4b20; }
+.button-primary:hover:not(:disabled) { background: linear-gradient(135deg, #0f7549, #075b38); }
+.button-danger { background: #fff7f4; }
+.button-secondary { border-color: #e1e9e3; background: #fbfdfb; }
+.button-secondary:hover:not(:disabled) { border-color: #a9cbb5; background: #f3f9f5; }
+.action-grid strong { font-size: 12px; }
+.action-grid small { font-size: 10px; }
+.command-list li { padding: 14px 10px; border-radius: 10px; }
+.command-list li:hover { background: #f8fbf9; }
+.command-status { padding: 6px 10px; font-size: 10px; font-weight: 700; }
+.safety-note { border-left-color: #d3a94f; border-radius: 12px; font-size: 11px; }
+.footer { font-size: 10px; background: #fff9; }
+
+.login-layout {
+  grid-template-columns: minmax(0, 1.05fr) minmax(420px, .95fr);
+  background: #fff;
+}
+.login-brand {
+  position: relative;
+  overflow: hidden;
+  padding: 10vh clamp(40px, 9vw, 150px);
+  background:
+    radial-gradient(circle at 86% 16%, #70d7a24a 0, transparent 25rem),
+    radial-gradient(circle at 12% 100%, #0c9a6140 0, transparent 26rem),
+    linear-gradient(145deg, #102d22, #0d5f3b 75%, #08734a);
+}
+.login-brand::after {
+  position: absolute;
+  right: -9rem;
+  bottom: -13rem;
+  width: 34rem;
+  height: 34rem;
+  border: 1px solid #ffffff1c;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3rem #ffffff08, 0 0 0 7rem #ffffff05;
+  content: "";
+}
+.login-brand > * { position: relative; z-index: 1; }
+.login-brand .eyebrow { color: #a9d8bd; }
+.login-brand h1 { max-width: 660px; font-size: clamp(42px, 5.2vw, 72px); letter-spacing: -2.8px; }
+.login-brand > p { max-width: 440px; font-size: 16px; }
+.trust-note { padding: 11px 14px; border: 1px solid #ffffff20; border-radius: 999px; background: #ffffff0d; }
+.login-panel { width: min(430px, calc(100% - 56px)); }
+.panel-kicker { letter-spacing: 1.7px; }
+.login-panel h2 { font-size: 36px; letter-spacing: -1.6px; }
+.form-stack { gap: 19px; margin-top: 32px; }
+.form-stack label { gap: 8px; font-size: 12px; }
+.form-stack input { height: 50px; padding: 0 15px; border-color: #dce6df; border-radius: 11px; background: #fbfdfb; font-size: 14px; transition: border .18s, box-shadow .18s, background .18s; }
+.form-stack input:focus { border-color: #218255; background: #fff; box-shadow: 0 0 0 4px #21825518; }
+.full-width { margin-top: 7px; }
+.text-button { font-size: 12px; }
+.login-footnote { margin-top: 25px; font-size: 11px; }
+.verify-panel { padding: 32px; border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: 0 20px 60px #1932220c; }
+
+@media (max-width: 760px) {
+  .dashboard-main { padding-top: 34px; }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .device-card { padding: 20px; }
+  .login-layout { grid-template-columns: 1fr; }
+  .login-brand { min-height: 340px; padding: 38px 30px; }
+  .login-brand h1 { font-size: clamp(40px, 10vw, 54px); }
+  .login-panel { padding: 48px 0; }
+}
+
+@media (max-width: 500px) {
+  .dashboard-main { width: min(100% - 28px, 580px); padding-top: 28px; }
+  .device-card { padding: 17px; }
+  .state-strip { gap: 8px; }
+  .state-cell { min-width: 0; flex: 1; padding: 10px; }
+  .control-heading { gap: 10px; }
+  .relay-note { font-size: 8px; }
+  .login-brand { min-height: 310px; padding: 30px 24px; }
+  .login-brand .eyebrow { margin-top: 21px; }
+  .login-panel { width: min(430px, calc(100% - 44px)); padding: 38px 0; }
+  .login-panel h2 { font-size: 31px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

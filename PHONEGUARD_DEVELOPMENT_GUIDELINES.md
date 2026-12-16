@@ -690,13 +690,13 @@ Authentication is complete. Continue with the recovery workflow in small, testab
 - The Android app's target-specific alarm and Lost Mode command controls and the Cloudflare Worker relay are implemented and deployed. Its endpoint is `https://phoneguard-command-relay.kiprotichlevy0.workers.dev`.
 - Worker tests and type checking pass. The deployed endpoint rejects unsigned requests; actual authenticated FCM delivery and phone acknowledgment still require an enrolled online test device.
 - Keep the dedicated service-account credentials only in Wrangler secrets. Never paste or commit a private key. The previously exposed key must be revoked; do not use or share it again.
-- The Android APK was built with the deployed HTTPS Worker origin:
+- Android builds default to the deployed HTTPS Worker origin. Override it only when building against a different relay:
 
   ```powershell
-  .\gradlew.bat assembleDebug "-PPHONEGUARD_COMMAND_WORKER_URL=https://phoneguard-command-relay.kiprotichlevy0.workers.dev"
+  .\gradlew.bat assembleDebug "-PPHONEGUARD_COMMAND_WORKER_URL=https://your-worker.example.workers.dev"
   ```
 
-- The URL is non-secret public configuration. The “Remote commands are not configured” message means the installed APK was built without this property; deploying the Worker alone does not update an already installed APK.
+- The URL is non-secret public configuration. An APK installed before this default was added must be rebuilt and reinstalled; deploying the Worker alone does not update an already installed APK.
 - Browser requests require the exact web origin to be included in `WEB_ALLOWED_ORIGINS` in `worker/wrangler.toml`; local Vite development origins have been deployed. Add the final Vercel domain and redeploy after the dashboard domain exists.
 - Install the configured APK on an enrolled target device and test command recording, FCM delivery, device acknowledgment and failure cases. FCM acceptance does not guarantee delivery.
 
