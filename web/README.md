@@ -39,8 +39,10 @@ Import the repository into Vercel and set **Root Directory** to `web`. Vercel de
 
 ## Behavior and limitations
 
-- “Report phone lost” sends `start_lost_mode`, then `trigger_alarm`; “Phone recovered” requests `stop_alarm`, then `stop_lost_mode`. Each request is submitted separately and the UI reports partial completion if one request fails.
-- Command history updates from Firestore. `sent_to_fcm` means Firebase accepted the push for delivery, not that the phone executed it. `delivered` is the Android app's acknowledgment.
+- “Report phone lost” requests Lost Mode, then requests a screen lock if the owner enabled it, then requests the alarm. “Phone recovered” requests `stop_alarm`, then `stop_lost_mode`. Each request is submitted separately and the UI reports partial completion if one request fails.
+- Remote screen lock is opt-in from the Android app. Android displays its administrator-activation prompt; the permission is limited to locking the screen, and a secure PIN, pattern, or password is required. It does not prevent power-off or guarantee recovery. The owner can disable remote lock in PhoneGuard and revoke the administrator permission in Android security settings.
+- The production build permits a 550 kB pre-gzip chunk because Vite's 503 kB Firestore chunk compresses to about 134 kB; this removes a misleading warning without disabling code splitting.
+- Command history updates from Firestore. The relay records `sent_to_fcm` immediately before sending the push so an immediately delivered message can be acknowledged; the relay request only returns success after Firebase accepts it. Neither state proves the phone completed the action; `delivered` is the Android app's acknowledgment.
 - Location is shown as **last known** with the device's recorded update time. It is not a live map feed; the phone must be online and share a new location.
 - On ordinary Android phones, apps cannot prevent power-off, volume changes, force-stop, or permission revocation. Actions depend on the phone having network access, required permissions and its PhoneGuard service running.
 - Firebase Security Rules must remain owner-scoped. The dashboard does not use admin credentials and does not bypass those rules.

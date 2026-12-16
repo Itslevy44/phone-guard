@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { asDate, commandFailureReason, commandStatusLabel, locationUrl } from "./dashboard";
+import {
+  asDate,
+  commandFailureReason,
+  commandStatusLabel,
+  locationUrl,
+  lostPhoneCommands,
+} from "./dashboard";
 
 describe("dashboard formatting", () => {
   it("parses supported timestamp values and rejects invalid values", () => {
@@ -29,5 +35,17 @@ describe("dashboard formatting", () => {
       "Relay failed",
     );
     expect(commandFailureReason({ error: null, failureReason: null })).toBeNull();
+  });
+
+  it("only requests screen lock in the lost-phone flow when the owner enabled it", () => {
+    expect(lostPhoneCommands({ remoteLockEnabled: false })).toEqual([
+      "start_lost_mode",
+      "trigger_alarm",
+    ]);
+    expect(lostPhoneCommands({ remoteLockEnabled: true })).toEqual([
+      "start_lost_mode",
+      "lock_screen",
+      "trigger_alarm",
+    ]);
   });
 });

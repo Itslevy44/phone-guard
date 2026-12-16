@@ -208,6 +208,43 @@ class MainScreenViewModel(
     }
   }
 
+  fun setRemoteLockEnabled(userId: String, enabled: Boolean) {
+    if (mutableActionState.value.isBusy) return
+    mutableActionState.value = DeviceActionUiState(isUpdatingRemoteProtection = true)
+    viewModelScope.launch {
+      try {
+        dashboardRepository.setRemoteLockEnabled(userId, enabled)
+        mutableActionState.value =
+          DeviceActionUiState(
+            message =
+              if (enabled) "Remote screen lock is enabled on this phone."
+              else "Remote screen lock requests are disabled.",
+          )
+        loadDevices(userId, forceRefresh = true)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (exception: Exception) {
+        mutableActionState.value =
+          DeviceActionUiState(
+            message =
+              exception.message?.takeIf(String::isNotBlank)
+                ?: "Could not update remote screen lock. Check your connection and try again.",
+            isError = true,
+          )
+      }
+    }
+  }
+
+  fun reportScreenLockAdminDenied() {
+    if (!mutableActionState.value.isBusy) {
+      mutableActionState.value =
+        DeviceActionUiState(
+          message = "Android screen-lock administrator access was not enabled.",
+          isError = true,
+        )
+    }
+  }
+
   fun setCurrentDeviceLostModeActive(userId: String, isActive: Boolean) {
     viewModelScope.launch {
       try {

@@ -712,7 +712,7 @@ Authentication is complete. Continue with the recovery workflow in small, testab
 
 The current target is ordinary, personally owned Android phones. Do not promise that PhoneGuard can prevent shutdown, volume changes, force-stop, uninstall, permission revocation or network/GPS loss. Consumer apps cannot reliably override those operating-system controls. A separate Android Enterprise/device-owner product would require managed-device provisioning and explicit user approval; do not silently change the target or introduce kiosk/device-admin behavior.
 
-If implementing best-effort screen locking on consumer phones, first evaluate Android's supported lock-screen API and any required device-administrator enrollment. Obtain explicit owner consent, explain how to revoke it, and do not claim that screen lock prevents shutdown or guarantees recovery. Do not implement kiosk/device-owner controls for this consumer-phone target.
+PhoneGuard's optional consumer screen lock uses Android's force-lock device-administrator policy only. The owner must explicitly activate it in Android, set a secure PIN/pattern/password, and separately enable remote screen lock in PhoneGuard. Remote lock may lock the screen; it cannot change credentials, unlock the phone, prevent shutdown, or guarantee recovery. Explain how to disable the feature and revoke the Android administrator permission. Do not implement kiosk/device-owner controls for this consumer-phone target.
 
 ## Phase 6: Security, reliability and release checks
 

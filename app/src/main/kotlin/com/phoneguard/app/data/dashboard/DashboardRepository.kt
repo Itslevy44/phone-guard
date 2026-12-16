@@ -14,6 +14,7 @@ data class RegisteredDevice(
   val lastLocation: DeviceLocation? = null,
   val locationUpdatedAt: Date? = null,
   val remoteProtectionEnabled: Boolean = false,
+  val remoteLockEnabled: Boolean = false,
   val isAlarmActive: Boolean = false,
   val isLostModeActive: Boolean = false,
 )
@@ -27,6 +28,7 @@ data class DeviceLocation(
 enum class DeviceCommand(val wireValue: String) {
   START_LOST_MODE("start_lost_mode"),
   STOP_LOST_MODE("stop_lost_mode"),
+  LOCK_SCREEN("lock_screen"),
   TRIGGER_ALARM("trigger_alarm"),
   STOP_ALARM("stop_alarm"),
 }
@@ -41,6 +43,8 @@ interface DashboardRepository {
   suspend fun saveCurrentDeviceLocation(userId: String, location: DeviceLocation)
 
   suspend fun setRemoteProtectionEnabled(userId: String, enabled: Boolean)
+
+  suspend fun setRemoteLockEnabled(userId: String, enabled: Boolean)
 
   suspend fun sendDeviceCommand(
     deviceId: String,

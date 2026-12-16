@@ -12,4 +12,7 @@
     <string name="alarm_notification_text">The alarm is sounding. Stop it here or from the PhoneGuard app.</string>
     <string name="alarm_playback_error">Could not play the alarm. Check the phone alarm volume and sound settings.</string>
     <string name="alarm_stop">Stop alarm</string>
+    <string name="remote_lock_admin_label">PhoneGuard screen lock</string>
+    <string name="remote_lock_admin_description">Allows PhoneGuard to lock this screen only when you request it from your owner account.</string>
+    <string name="remote_lock_admin_explanation">PhoneGuard can lock this screen when you request Lost Mode or a screen lock from your owner account. It cannot change your PIN, unlock the phone, or prevent shutdown. You can revoke this permission in Android security settings.</string>
 </resources>

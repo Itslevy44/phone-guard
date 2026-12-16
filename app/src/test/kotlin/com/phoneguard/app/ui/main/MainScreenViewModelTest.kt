@@ -145,6 +145,18 @@ class MainScreenViewModelTest {
   }
 
   @Test
+  fun setRemoteLockEnabled_persistsAndRefreshes() = runTest(dispatcher) {
+    val repository = FakeDashboardRepository { emptyList() }
+    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+
+    viewModel.setRemoteLockEnabled("user-1", true)
+    advanceUntilIdle()
+
+    assertEquals("user-1" to true, repository.remoteLock)
+    assertEquals("Remote screen lock is enabled on this phone.", viewModel.actionState.value.message)
+  }
+
+  @Test
   fun sendDeviceCommand_reportsFcmAcceptance() = runTest(dispatcher) {
     val repository = FakeDashboardRepository { emptyList() }
     val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
@@ -172,6 +184,8 @@ private class FakeDashboardRepository(
     private set
   var remoteProtection: Pair<String, Boolean>? = null
     private set
+  var remoteLock: Pair<String, Boolean>? = null
+    private set
   var sentCommand: Pair<String, DeviceCommand>? = null
     private set
 
@@ -195,6 +209,10 @@ private class FakeDashboardRepository(
 
   override suspend fun setRemoteProtectionEnabled(userId: String, enabled: Boolean) {
     remoteProtection = userId to enabled
+  }
+
+  override suspend fun setRemoteLockEnabled(userId: String, enabled: Boolean) {
+    remoteLock = userId to enabled
   }
 
   override suspend fun sendDeviceCommand(deviceId: String, command: DeviceCommand): String {

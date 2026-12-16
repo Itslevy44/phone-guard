@@ -12,6 +12,7 @@ interface DeviceDocument {
     installationId?: { stringValue?: string };
     fcmToken?: { stringValue?: string };
     remoteProtectionEnabled?: { booleanValue?: boolean };
+    remoteLockEnabled?: { booleanValue?: boolean };
   };
 }
 
@@ -23,6 +24,7 @@ interface GoogleTokenResponse {
 const commandNames = new Set([
   "start_lost_mode",
   "stop_lost_mode",
+  "lock_screen",
   "trigger_alarm",
   "stop_alarm",
 ]);
@@ -186,6 +188,9 @@ async function sendDeviceCommand(
   if (!stopCommands.has(command) && fields?.remoteProtectionEnabled?.booleanValue !== true) {
     throw new HttpError(403, "Remote protection has not been enabled on the target device.");
   }
+  if (command === "lock_screen" && fields?.remoteLockEnabled?.booleanValue !== true) {
+    throw new HttpError(403, "Remote screen lock has not been enabled on the target device.");
+  }
 
   const commandId = crypto.randomUUID();
   const commandPath = `${devicePath}/commands/${commandId}`;
@@ -208,9 +213,13 @@ async function sendDeviceCommand(
     throw new Error(`Firestore command creation failed with HTTP ${createResponse.status}.`);
   }
 
-  let messageId: string;
+  await updateDocument(env, accessToken, commandPath, {
+    status: { stringValue: "sent_to_fcm" },
+    sentAt: { timestampValue: new Date().toISOString() },
+  });
+
   try {
-    messageId = await sendFirebaseMessage(env, accessToken, {
+    await sendFirebaseMessage(env, accessToken, {
       token: messagingToken,
       data: { command, commandId, ownerUid, deviceId },
       android: { priority: "HIGH", ttl: "60s" },
@@ -229,11 +238,6 @@ async function sendDeviceCommand(
     );
   }
 
-  await updateDocument(env, accessToken, commandPath, {
-    status: { stringValue: "sent_to_fcm" },
-    fcmMessageId: { stringValue: messageId },
-    sentAt: { timestampValue: new Date().toISOString() },
-  });
   return jsonResponse({ commandId, status: "sent_to_fcm" }, 200);
 }
 

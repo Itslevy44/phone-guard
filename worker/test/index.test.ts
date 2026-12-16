@@ -71,4 +71,18 @@ describe("command relay request gate", () => {
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-origin")).toBeNull();
   });
+
+  it("allows preflight requests for a configured production origin", async () => {
+    const response = await worker.fetch(
+      new Request("https://relay.example/sendDeviceCommand", {
+        method: "OPTIONS",
+        headers: { origin: "https://phoneguard.example.com" },
+      }),
+      env,
+    );
+
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://phoneguard.example.com",
+    );
+  });
 });

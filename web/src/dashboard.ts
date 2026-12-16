@@ -4,6 +4,7 @@ export interface Device {
   manufacturer: string;
   model: string;
   remoteProtectionEnabled: boolean;
+  remoteLockEnabled: boolean;
   isLostModeActive: boolean;
   isAlarmActive: boolean;
   locationLatitude: number | null;
@@ -70,9 +71,17 @@ export function commandStatusLabel(status: string): string {
   }
 }
 
-export function commandFailureReason(data: { error: unknown; failureReason: unknown }): string | null {
+export function commandFailureReason(data: { error?: unknown; failureReason?: unknown }): string | null {
   if (typeof data.error === "string") return data.error;
   return typeof data.failureReason === "string" ? data.failureReason : null;
+}
+
+export function lostPhoneCommands(device: Pick<Device, "remoteLockEnabled">): string[] {
+  return [
+    "start_lost_mode",
+    ...(device.remoteLockEnabled ? ["lock_screen"] : []),
+    "trigger_alarm",
+  ];
 }
 
 export function errorMessage(error: unknown): string {

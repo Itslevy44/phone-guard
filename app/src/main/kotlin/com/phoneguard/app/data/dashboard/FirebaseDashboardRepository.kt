@@ -54,6 +54,7 @@ class FirebaseDashboardRepository(
           },
         locationUpdatedAt = document.getTimestamp("locationUpdatedAt")?.toDate(),
         remoteProtectionEnabled = document.getBoolean("remoteProtectionEnabled") == true,
+        remoteLockEnabled = document.getBoolean("remoteLockEnabled") == true,
         isAlarmActive = document.getBoolean("isAlarmActive") == true,
         isLostModeActive = document.getBoolean("isLostModeActive") == true,
       )
@@ -91,6 +92,7 @@ class FirebaseDashboardRepository(
           "isOnline" to true,
           "fcmToken" to messagingToken,
           "remoteProtectionEnabled" to (existing.getBoolean("remoteProtectionEnabled") == true),
+          "remoteLockEnabled" to (existing.getBoolean("remoteLockEnabled") == true),
           "lastSeen" to FieldValue.serverTimestamp(),
         )
       if (!existing.exists()) {
@@ -144,12 +146,22 @@ class FirebaseDashboardRepository(
         .collection(DEVICES_COLLECTION)
         .document(installationId)
     val token = FirebaseMessaging.getInstance().token.await()
-    deviceRef.update(
-      mapOf(
+    val updates =
+      mutableMapOf<String, Any>(
         "remoteProtectionEnabled" to enabled,
         "fcmToken" to token,
       )
-    ).await()
+    if (!enabled) updates["remoteLockEnabled"] = false
+    deviceRef.update(updates).await()
+  }
+
+  override suspend fun setRemoteLockEnabled(userId: String, enabled: Boolean) {
+    firestore.collection(USERS_COLLECTION)
+      .document(userId)
+      .collection(DEVICES_COLLECTION)
+      .document(installationId)
+      .update("remoteLockEnabled", enabled)
+      .await()
   }
 
   override suspend fun sendDeviceCommand(deviceId: String, command: DeviceCommand): String {

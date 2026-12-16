@@ -27,6 +27,7 @@ import {
   commandStatusLabel,
   errorMessage,
   formatDate,
+  lostPhoneCommands,
   locationUrl,
   type Device,
   type RemoteCommand,
@@ -43,6 +44,7 @@ function mapDevice(id: string, data: DocumentData): Device {
     manufacturer: typeof data.manufacturer === "string" ? data.manufacturer : "",
     model: typeof data.model === "string" ? data.model : "",
     remoteProtectionEnabled: data.remoteProtectionEnabled === true,
+    remoteLockEnabled: data.remoteLockEnabled === true,
     isLostModeActive: data.isLostModeActive === true,
     isAlarmActive: data.isAlarmActive === true,
     locationLatitude: typeof latitude === "number" ? latitude : null,
@@ -61,7 +63,7 @@ function mapCommand(id: string, data: DocumentData): RemoteCommand {
     sentAt: asDate(data.sentAt),
     deliveredAt: asDate(data.deliveredAt),
     failedAt: asDate(data.failedAt),
-    error: commandFailureReason(data),
+    error: commandFailureReason({ error: data.error, failureReason: data.failureReason }),
   };
 }
 
@@ -256,8 +258,9 @@ function App() {
   }
 
   function reportLost() {
-    if (window.confirm(`Report ${selectedDevice?.deviceName ?? "this phone"} as lost? PhoneGuard will request Lost Mode and then the alarm.`)) {
-      void runCommands(["start_lost_mode", "trigger_alarm"], "Lost phone response");
+    if (!selectedDevice) return;
+    if (window.confirm(`Report ${selectedDevice.deviceName} as lost? PhoneGuard will request Lost Mode${selectedDevice.remoteLockEnabled ? ", screen lock" : ""}, and the alarm.`)) {
+      void runCommands(lostPhoneCommands(selectedDevice), "Lost phone response");
     }
   }
 
@@ -365,12 +368,14 @@ function App() {
                   <div className="control-section">
                     <div className="control-heading"><div><h3>Recovery actions</h3><p>Requests are sent securely to the enrolled phone.</p></div><span className="relay-note">PHONE MUST BE ONLINE</span></div>
                     <div className="action-grid">
-                      <button className="button button-danger" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={reportLost}><span className="action-icon">!</span><span><strong>Report phone lost</strong><small>Request Lost Mode + alarm</small></span></button>
+                      <button className="button button-danger" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={reportLost}><span className="action-icon">!</span><span><strong>Report phone lost</strong><small>Lost Mode{selectedDevice.remoteLockEnabled ? " + screen lock" : ""} + alarm</small></span></button>
                       <button className="button button-secondary" disabled={busy} onClick={markRecovered}><span className="action-icon">✓</span><span><strong>Phone recovered</strong><small>Request alarm + Lost Mode stop</small></span></button>
                       <button className="button button-secondary" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={() => void runCommands(["trigger_alarm"], "Alarm")}><span className="action-icon">♫</span><span><strong>Trigger alarm</strong><small>Ring this phone</small></span></button>
+                      {selectedDevice.remoteLockEnabled && <button className="button button-secondary" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={() => void runCommands(["lock_screen"], "Screen lock")}><span className="action-icon">▣</span><span><strong>Lock screen</strong><small>Lock this phone now</small></span></button>}
                       <button className="button button-secondary" disabled={busy} onClick={() => void runCommands(["stop_alarm"], "Stop alarm")}><span className="action-icon">◼</span><span><strong>Stop alarm</strong><small>Silence the PhoneGuard alarm</small></span></button>
                     </div>
                     {!selectedDevice.remoteProtectionEnabled && <p className="hint">Enable Remote Protection in the PhoneGuard Android app before sending commands.</p>}
+                    {!selectedDevice.remoteLockEnabled && <p className="hint">Remote screen lock is not configured. Enable it from the Android app first; it requires Android administrator consent and a secure screen PIN, pattern, or password.</p>}
                     {!commandWorkerUrl && <p className="hint">Set VITE_COMMAND_WORKER_URL to enable remote actions.</p>}
                   </div>
                   <div className="command-section">

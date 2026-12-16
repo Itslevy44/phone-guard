@@ -96,7 +96,15 @@ class AntiTheftAlarmService : Service() {
       )
       player.setDataSource(this, alarmUri)
       player.isLooping = true
-      player.setOnPreparedListener { it.start() }
+      player.setOnPreparedListener {
+        try {
+          it.start()
+          saveAlarmActive(true)
+        } catch (exception: Exception) {
+          Log.e(TAG, "Could not start alarm playback.", exception)
+          reportPlaybackFailure()
+        }
+      }
       player.setOnErrorListener { _, _, _ ->
         reportPlaybackFailure()
         true
@@ -112,6 +120,36 @@ class AntiTheftAlarmService : Service() {
       NOTIFICATION_ID,
       buildNotification(getString(R.string.alarm_playback_error)),
     )
+    explicitlyStopped = true
+    val uid = ownerUid
+    if (uid.isNullOrBlank()) {
+      stopAlarm()
+      return
+    }
+    serviceScope.launch {
+      try {
+        dashboardRepository.setAlarmActive(uid, false)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (exception: Exception) {
+        Log.e(TAG, "Could not save alarm playback failure status.", exception)
+      } finally {
+        withContext(Dispatchers.Main.immediate) { stopAlarm() }
+      }
+    }
+  }
+
+  private fun saveAlarmActive(isActive: Boolean) {
+    val uid = ownerUid ?: return
+    serviceScope.launch {
+      try {
+        dashboardRepository.setAlarmActive(uid, isActive)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (exception: Exception) {
+        Log.e(TAG, "Could not save alarm playback status.", exception)
+      }
+    }
   }
 
   private fun stopAlarm() {

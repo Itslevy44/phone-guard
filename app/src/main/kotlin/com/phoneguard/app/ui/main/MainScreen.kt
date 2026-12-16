@@ -62,6 +62,7 @@ import com.phoneguard.app.data.dashboard.DeviceCommand
 import com.phoneguard.app.data.dashboard.RegisteredDevice
 import com.phoneguard.app.service.AntiTheftAlarmService
 import com.phoneguard.app.service.LostModeLocationService
+import com.phoneguard.app.service.RemoteScreenLock
 import com.phoneguard.app.ui.theme.PhoneGuardTheme
 import java.text.DateFormat
 import java.util.Locale
@@ -95,6 +96,10 @@ fun MainScreen(
   var showRegisterDialog by remember { mutableStateOf(false) }
   var showLocationDisclosure by remember { mutableStateOf(false) }
   var showRemoteProtectionDisclosure by remember { mutableStateOf(false) }
+  var showScreenLockDisclosure by remember { mutableStateOf(false) }
+  var isScreenLockAdminActive by remember {
+    mutableStateOf(RemoteScreenLock.isAdminActive(appContext))
+  }
   var showBackgroundLocationSettingsDisclosure by remember { mutableStateOf(false) }
   var startLostModeAfterPermission by remember { mutableStateOf(false) }
   var isLostModeActive by remember { mutableStateOf(LostModeLocationService.isActive(appContext)) }
@@ -132,6 +137,15 @@ fun MainScreen(
         completeRemoteProtectionOptIn()
       } else {
         screenViewModel.reportLostModePermissionDenied()
+      }
+    }
+  val screenLockAdminLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+      isScreenLockAdminActive = RemoteScreenLock.isAdminActive(appContext)
+      if (isScreenLockAdminActive) {
+        screenViewModel.setRemoteLockEnabled(account.uid, true)
+      } else {
+        screenViewModel.reportScreenLockAdminDenied()
       }
     }
   val locationPermissionLauncher =
@@ -389,6 +403,7 @@ fun MainScreen(
                     }
                   },
                   isAlarmActive = isAlarmActive && device.isThisDevice,
+                  isScreenLockAdminActive = isScreenLockAdminActive,
                   onRemoteProtectionClick = {
                     if (device.remoteProtectionEnabled) {
                       screenViewModel.setRemoteProtectionEnabled(account.uid, false) {
@@ -411,6 +426,15 @@ fun MainScreen(
                     AntiTheftAlarmService.stop(appContext, account.uid)
                     isAlarmActive = false
                     screenViewModel.setAlarmActive(account.uid, false)
+                  },
+                  onScreenLockClick = {
+                    if (device.remoteLockEnabled) {
+                      screenViewModel.setRemoteLockEnabled(account.uid, false)
+                    } else if (isScreenLockAdminActive) {
+                      screenViewModel.setRemoteLockEnabled(account.uid, true)
+                    } else {
+                      showScreenLockDisclosure = true
+                    }
                   },
                 )
               }
@@ -475,6 +499,34 @@ fun MainScreen(
       },
       dismissButton = {
         TextButton(onClick = { showAccountSettings = false }) { Text("Close") }
+      },
+    )
+  }
+
+  if (showScreenLockDisclosure) {
+    AlertDialog(
+      onDismissRequest = { showScreenLockDisclosure = false },
+      title = { Text("Set up remote screen lock?") },
+      text = {
+        Text(
+          "Android will ask you to activate PhoneGuard as a screen-lock administrator. " +
+            "This permission can only lock the screen; it cannot change your PIN, unlock the phone, " +
+            "or prevent shutdown. Set a PIN, pattern, or password first. You can revoke this " +
+            "permission in Android security settings. Continue only on a device you own or manage.",
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showScreenLockDisclosure = false
+            screenLockAdminLauncher.launch(RemoteScreenLock.activationIntent(appContext))
+          },
+        ) {
+          Text("Continue to Android")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showScreenLockDisclosure = false }) { Text("Cancel") }
       },
     )
   }
@@ -664,6 +716,7 @@ fun MainScreen(
       when (command) {
         DeviceCommand.START_LOST_MODE -> "start Lost Mode"
         DeviceCommand.STOP_LOST_MODE -> "stop Lost Mode"
+        DeviceCommand.LOCK_SCREEN -> "lock the screen"
         DeviceCommand.TRIGGER_ALARM -> "trigger the alarm"
         DeviceCommand.STOP_ALARM -> "stop the alarm"
       }
@@ -816,12 +869,14 @@ private fun DeviceCard(
   isUpdatingLocation: Boolean,
   isLostModeActive: Boolean,
   isAlarmActive: Boolean,
+  isScreenLockAdminActive: Boolean,
   onRemove: () -> Unit,
   onUpdateLocation: () -> Unit,
   onLostModeClick: () -> Unit,
   onRemoteProtectionClick: () -> Unit,
   onRemoteCommand: (DeviceCommand) -> Unit,
   onStopLocalAlarm: () -> Unit,
+  onScreenLockClick: () -> Unit,
 ) {
   Card(
     modifier = Modifier.fillMaxWidth(),
@@ -891,6 +946,27 @@ private fun DeviceCard(
             else "Enable Remote Protection",
           )
         }
+        OutlinedButton(
+          onClick = onScreenLockClick,
+          enabled = !isBusy,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text(if (device.remoteLockEnabled) "Disable Remote Screen Lock" else "Set up Remote Screen Lock")
+        }
+        Text(
+          when {
+            device.remoteLockEnabled && device.isThisDevice && isScreenLockAdminActive ->
+              "Remote screen lock is enabled. Keep a secure PIN, pattern, or password set."
+            device.remoteLockEnabled && device.isThisDevice ->
+              "Remote screen lock is enabled in your account, but Android admin access is off. Re-enable it on this phone."
+            device.remoteLockEnabled ->
+              "Remote screen lock was enabled on this phone. It requires its Android admin access and a secure screen lock to remain active."
+            else ->
+              "Remote screen locking is optional and requires Android admin consent plus a secure screen lock. Revoke PhoneGuard in Android security settings if you no longer want its admin permission."
+          },
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (isAlarmActive) {
           OutlinedButton(
             onClick = onStopLocalAlarm,
@@ -914,6 +990,15 @@ private fun DeviceCard(
         Text("Alarm active", color = MaterialTheme.colorScheme.error)
       }
       if (device.remoteProtectionEnabled) {
+        if (device.remoteLockEnabled) {
+          OutlinedButton(
+            onClick = { onRemoteCommand(DeviceCommand.LOCK_SCREEN) },
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text("Lock screen now")
+          }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedButton(
             onClick = { onRemoteCommand(DeviceCommand.START_LOST_MODE) },

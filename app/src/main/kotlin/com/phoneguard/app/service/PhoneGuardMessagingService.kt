@@ -1,7 +1,6 @@
 package com.phoneguard.app.service
 
 import android.Manifest
-import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -43,8 +42,13 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     val ownerUid = data[KEY_OWNER_UID] ?: return
     val deviceId = data[KEY_DEVICE_ID] ?: return
     val commandId = data[KEY_COMMAND_ID] ?: return
-    val command =
-      DeviceCommand.entries.firstOrNull { it.wireValue == data[KEY_COMMAND] } ?: return
+    val command = DeviceCommand.entries.firstOrNull { it.wireValue == data[KEY_COMMAND] }
+    if (command == null) {
+      serviceScope.launch {
+        acknowledge(ownerUid, deviceId, commandId, "failed", "PhoneGuard does not support this command.")
+      }
+      return
+    }
 
     serviceScope.launch {
       try {
@@ -53,7 +57,14 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
         throw cancelled
       } catch (exception: Exception) {
         Log.e(TAG, "Could not process remote device command.", exception)
-        acknowledge(ownerUid, deviceId, commandId, "failed", "The target phone could not process this command.")
+        acknowledge(
+          ownerUid,
+          deviceId,
+          commandId,
+          "failed",
+          exception.message?.takeIf(String::isNotBlank)
+            ?: "The target phone could not process this command.",
+        )
       }
     }
   }
@@ -94,6 +105,10 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
       acknowledge(ownerUid, deviceId, commandId, "failed", "Remote protection is not enabled on this phone.")
       return
     }
+    if (command == DeviceCommand.LOCK_SCREEN && device.getBoolean("remoteLockEnabled") != true) {
+      acknowledge(ownerUid, deviceId, commandId, "failed", "Remote screen lock is not enabled on this phone.")
+      return
+    }
 
     when (command) {
       DeviceCommand.START_LOST_MODE -> {
@@ -110,11 +125,8 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
         LostModeLocationService.startFromRemote(applicationContext, ownerUid)
       }
       DeviceCommand.STOP_LOST_MODE -> LostModeLocationService.stop(applicationContext)
+      DeviceCommand.LOCK_SCREEN -> RemoteScreenLock.lockNow(applicationContext)
       DeviceCommand.TRIGGER_ALARM -> {
-        if (!areNotificationsEnabled()) {
-          acknowledge(ownerUid, deviceId, commandId, "failed", "Notifications are disabled on this phone.")
-          return
-        }
         AntiTheftAlarmService.start(applicationContext, ownerUid)
       }
       DeviceCommand.STOP_ALARM -> AntiTheftAlarmService.stop(applicationContext, ownerUid)
@@ -123,7 +135,8 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     when (command) {
       DeviceCommand.START_LOST_MODE -> deviceRef.update("isLostModeActive", true).await()
       DeviceCommand.STOP_LOST_MODE -> deviceRef.update("isLostModeActive", false).await()
-      DeviceCommand.TRIGGER_ALARM -> deviceRef.update("isAlarmActive", true).await()
+      DeviceCommand.LOCK_SCREEN -> Unit
+      DeviceCommand.TRIGGER_ALARM -> Unit
       DeviceCommand.STOP_ALARM -> deviceRef.update("isAlarmActive", false).await()
     }
     acknowledge(ownerUid, deviceId, commandId, "delivered", null)
@@ -157,9 +170,6 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
       checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
-
-  private fun areNotificationsEnabled(): Boolean =
-    getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
   private companion object {
     const val TAG = "PhoneGuardMessaging"
