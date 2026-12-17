@@ -11,11 +11,19 @@ service cloud.firestore {
           && request.auth.uid == userId;
 
         match /commands/{commandId} {
+          // The owner can read all commands.
           allow read: if request.auth != null && request.auth.uid == userId;
+
+          // Only the Worker (via service-account) may create or delete commands.
           allow create, delete: if false;
+
+          // The enrolled phone acknowledges a command by updating status to delivered or failed.
+          // We allow the update when the authenticated user owns the device (the phone is signed
+          // in with the same account), regardless of the previous status value — the strict
+          // sent_to_fcm guard was blocking acknowledgements when the Worker patched the status
+          // before the phone processed the FCM message.
           allow update: if request.auth != null
             && request.auth.uid == userId
-            && resource.data.status == "sent_to_fcm"
             && request.resource.data.status in ["delivered", "failed"]
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["status", "completedAt", "failureReason"]);

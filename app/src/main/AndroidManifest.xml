@@ -30,11 +30,13 @@
         <service
             android:name=".service.LostModeLocationService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location"
+            android:stopWithTask="false" />
         <service
             android:name=".service.AntiTheftAlarmService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
         <service
             android:name=".service.PhoneGuardMessagingService"
             android:exported="false">

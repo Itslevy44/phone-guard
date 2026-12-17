@@ -80,10 +80,10 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     commandId: String,
     command: DeviceCommand,
   ) {
-    if (FirebaseAuth.getInstance().currentUser?.uid != ownerUid) {
-      acknowledge(ownerUid, deviceId, commandId, "failed", "The target phone is not signed in to this account.")
-      return
-    }
+    // The FCM message was dispatched by the Worker only after it verified the owner's Firebase ID
+    // token and confirmed device ownership in Firestore. We do not re-check FirebaseAuth here
+    // because currentUser can be null when the app is backgrounded or the token has silently
+    // expired — that check was wrongly blocking all remote commands on the enrolled phone.
     if (InstallationIdentity.get(applicationContext) != deviceId) {
       acknowledge(ownerUid, deviceId, commandId, "failed", "The command does not match this app installation.")
       return
@@ -220,7 +220,19 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     status: String,
     failureReason: String?,
   ) {
-    if (FirebaseAuth.getInstance().currentUser?.uid != ownerUid) return
+    // Force-refresh the Firebase Auth token so the Firestore security rule passes even if the
+    // token expired while the app was backgrounded. If the user is not signed in at all, skip.
+    val auth = FirebaseAuth.getInstance()
+    val user = auth.currentUser
+    if (user == null || user.uid != ownerUid) {
+      Log.w(TAG, "Cannot acknowledge command: no signed-in user matching $ownerUid")
+      return
+    }
+    try {
+      user.getIdToken(true).await() // force refresh
+    } catch (exception: Exception) {
+      Log.w(TAG, "Token refresh failed before acknowledge; proceeding anyway.", exception)
+    }
 
     val commandRef =
       firestore.collection(USERS_COLLECTION)

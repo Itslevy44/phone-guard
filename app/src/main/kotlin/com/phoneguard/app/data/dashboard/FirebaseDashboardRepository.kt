@@ -75,6 +75,9 @@ class FirebaseDashboardRepository(
     val model = Build.MODEL.orEmpty().trim()
     val displayName = deviceName.trim()
     val messagingToken = FirebaseMessaging.getInstance().token.await()
+    // Also force a token refresh so the Worker always gets the latest FCM token.
+    FirebaseMessaging.getInstance().deleteToken().await()
+    val freshMessagingToken = FirebaseMessaging.getInstance().token.await()
 
     firestore.runTransaction { transaction ->
       val existing = transaction.get(ref)
@@ -91,7 +94,7 @@ class FirebaseDashboardRepository(
           "model" to model,
           "androidVersion" to Build.VERSION.RELEASE.orEmpty(),
           "isOnline" to true,
-          "fcmToken" to messagingToken,
+          "fcmToken" to freshMessagingToken,
           "batteryLevel" to readBatteryLevel(),
           "remoteProtectionEnabled" to (existing.getBoolean("remoteProtectionEnabled") == true),
           "remoteLockEnabled" to (existing.getBoolean("remoteLockEnabled") == true),
@@ -148,6 +151,8 @@ class FirebaseDashboardRepository(
         .document(userId)
         .collection(DEVICES_COLLECTION)
         .document(installationId)
+    // Force a fresh FCM token so the Worker always has the current one.
+    FirebaseMessaging.getInstance().deleteToken().await()
     val token = FirebaseMessaging.getInstance().token.await()
     val updates =
       mutableMapOf<String, Any>(

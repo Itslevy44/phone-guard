@@ -95,7 +95,11 @@ class LostModeLocationService : Service() {
 
     userId = requestedUserId
     getPreferences().edit().putString(PREFERENCE_USER_ID, requestedUserId).apply()
-    startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.lost_mode_notification_text)))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.lost_mode_notification_text)), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+    } else {
+      startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.lost_mode_notification_text)))
+    }
     beginLocationUpdates()
     return START_STICKY
   }

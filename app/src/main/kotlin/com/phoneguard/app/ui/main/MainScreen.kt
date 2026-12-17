@@ -1,4 +1,4 @@
-package com.phoneguard.app.ui.main
+﻿package com.phoneguard.app.ui.main
 
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -30,6 +30,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -301,9 +303,9 @@ fun MainScreen(
             icon = {
               Text(
                 when (tab) {
-                  DashboardTab.OVERVIEW -> "⌂"
-                  DashboardTab.DEVICES -> "▣"
-                  DashboardTab.ACCOUNT -> "◉"
+                  DashboardTab.OVERVIEW -> "�"
+                  DashboardTab.DEVICES -> "?"
+                  DashboardTab.ACCOUNT -> "?"
                 },
                 style = MaterialTheme.typography.titleMedium,
               )
@@ -326,7 +328,7 @@ fun MainScreen(
     ) {
       if (selectedTab == DashboardTab.OVERVIEW) {
         item {
-          Column {
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
               text = "Hello, ${account.fullName.substringBefore(' ').ifBlank { "there" }}",
               style = MaterialTheme.typography.headlineMedium,
@@ -334,7 +336,7 @@ fun MainScreen(
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = "Here’s the security status of your devices.",
+              text = "Here�s the security status of your devices.",
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -349,6 +351,62 @@ fun MainScreen(
               onRetry = { screenViewModel.loadDevices(account.uid, forceRefresh = true) },
             )
             is MainScreenUiState.Success -> ProtectionOverview(state.devices)
+          }
+        }
+
+        item {
+          Text("Quick actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        }
+
+        item {
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(
+              modifier = Modifier.weight(1f).clickable { selectedTab = DashboardTab.DEVICES },
+              shape = RoundedCornerShape(16.dp),
+              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("🔴", style = MaterialTheme.typography.headlineSmall)
+                Text("Report lost", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+                Text("Go to Devices to trigger Theft Mode", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+              }
+            }
+            Card(
+              modifier = Modifier.weight(1f).clickable {
+                if (appContext.hasLocationPermission()) {
+                  screenViewModel.updateCurrentDeviceLocation(account.uid)
+                } else {
+                  showLocationDisclosure = true
+                }
+              },
+              shape = RoundedCornerShape(16.dp),
+              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("📍", style = MaterialTheme.typography.headlineSmall)
+                Text("Update location", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("Save this phone�s current position", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+              }
+            }
+          }
+        }
+
+        item {
+          Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        }
+
+        item {
+          Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              listOf("Register your device", "Enable Remote Protection", "Report lost from phone-guard-lovat.vercel.app").forEachIndexed { index, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(32.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Text("${index + 1}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+                  }
+                  Text(step, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                }
+              }
+            }
           }
         }
       }
@@ -380,34 +438,37 @@ fun MainScreen(
         item {
           val currentDeviceRegistered =
             (uiState as? MainScreenUiState.Success)?.devices?.any(RegisteredDevice::isThisDevice) == true
-          if (currentDeviceRegistered) {
-            Text(
-              "This phone is registered",
-              color = MaterialTheme.colorScheme.primary,
-              style = MaterialTheme.typography.labelLarge,
-            )
-          } else {
-            Button(
-              onClick = {
-                screenViewModel.clearActionMessage()
-                showRegisterDialog = true
-              },
-              enabled = uiState !is MainScreenUiState.Loading && !actionState.isBusy,
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Text(if (actionState.isRegistering) "Registering…" else "Register this device")
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+          ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              if (currentDeviceRegistered) {
+                Text("This phone is registered", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+              } else {
+                Button(
+                  onClick = {
+                    screenViewModel.clearActionMessage()
+                    showRegisterDialog = true
+                  },
+                  enabled = uiState !is MainScreenUiState.Loading && !actionState.isBusy,
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Text(if (actionState.isRegistering) "Registering�" else "Register this device")
+                }
+              }
+              actionState.message?.let {
+                Text(
+                  it,
+                  color = if (actionState.isError) MaterialTheme.colorScheme.error
+                  else MaterialTheme.colorScheme.primary,
+                  style = MaterialTheme.typography.bodyMedium,
+                )
+              }
             }
           }
-          actionState.message?.let {
-            Text(
-              it,
-              color = if (actionState.isError) MaterialTheme.colorScheme.error
-              else MaterialTheme.colorScheme.primary,
-              style = MaterialTheme.typography.bodyMedium,
-            )
-          }
         }
-
         when (val state = uiState) {
           MainScreenUiState.Loading -> item { LoadingCard() }
           is MainScreenUiState.Error -> item {
@@ -650,7 +711,7 @@ fun MainScreen(
           enabled = !actionState.isBusy,
           onClick = { screenViewModel.registerThisDevice(account.uid, newDeviceName) },
         ) {
-          Text(if (actionState.isRegistering) "Registering…" else "Register")
+          Text(if (actionState.isRegistering) "Registering�" else "Register")
         }
       },
       dismissButton = {
@@ -848,7 +909,7 @@ fun MainScreen(
             }
           },
         ) {
-          Text(if (actionState.isVerifyingOwner) "Verifying…" else "Verify and continue")
+          Text(if (actionState.isVerifyingOwner) "Verifying�" else "Verify and continue")
         }
       },
       dismissButton = {
@@ -922,7 +983,7 @@ fun MainScreen(
             deviceToRemove = null
           },
         ) {
-          Text(if (actionState.removingDeviceId == device.id) "Removing…" else "Remove")
+          Text(if (actionState.removingDeviceId == device.id) "Removing�" else "Remove")
         }
       },
       dismissButton = {
@@ -1042,7 +1103,7 @@ private fun DeviceCard(
   ) {
     Column(
       modifier = Modifier.fillMaxWidth().padding(18.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       val modelName = listOfNotNull(device.manufacturer, device.model).joinToString(" ")
       Row(
@@ -1059,7 +1120,7 @@ private fun DeviceCard(
             contentAlignment = Alignment.Center,
           ) {
             Text(
-              "▣",
+              "?",
               color = MaterialTheme.colorScheme.primary,
               style = MaterialTheme.typography.headlineSmall,
             )
@@ -1116,7 +1177,7 @@ private fun DeviceCard(
             device.locationUpdatedAt?.let { updatedAt ->
               Text(
                 "Updated ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(updatedAt)}" +
-                  if (device.isLostModeActive) " · Live" else "",
+                  if (device.isLostModeActive) " � Live" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -1128,6 +1189,7 @@ private fun DeviceCard(
           )
         }
       }
+      HorizontalDivider()
       if (device.isLostModeActive || device.isAlarmActive) {
         Row(
           modifier = Modifier.padding(top = 4.dp),
@@ -1147,7 +1209,7 @@ private fun DeviceCard(
           enabled = !isBusy,
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Text(if (isUpdatingLocation) "Updating location…" else "Update location")
+          Text(if (isUpdatingLocation) "Updating location�" else "Update location")
         }
         if (showLocationSettingsAction) {
           TextButton(
@@ -1245,7 +1307,7 @@ private fun DeviceCard(
         )
       }
       TextButton(onClick = onRemove, enabled = !isBusy) {
-        Text(if (isRemoving) "Removing…" else "Remove device")
+        Text(if (isRemoving) "Removing�" else "Remove device")
       }
     }
   }

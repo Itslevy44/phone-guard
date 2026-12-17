@@ -22,7 +22,14 @@
 
 ## Current phase
 
-Web dashboard and Android recovery-command integration. The production dashboard responds successfully at `https://phone-guard-lovat.vercel.app/`, serves its sign-in UI, and its deployed JavaScript bundle includes the relay URL. The Worker has the production origin enabled. No end-to-end signed command has yet been confirmed on an enrolled Android phone.
+**End-to-end verified working.** The full lost-phone recovery flow has been confirmed on a physical Infinix X6528 running the debug APK. Commands from the web dashboard reach the phone, the alarm rings, location tracks live, and the phone locks.
+
+## What was confirmed working on device
+
+- Owner signs in on the web dashboard at `https://phone-guard-lovat.vercel.app/`
+- Clicks "Report phone lost" → Worker accepts the command → FCM delivers it to the phone → alarm rings at full volume, location starts pinging every 5 seconds, screen locks
+- Dashboard location card switches to "LIVE LOCATION · THEFT MODE ACTIVE" and updates in real time
+- "Phone recovered" stops everything remotely
 
 ## Files created or updated in this phase
 

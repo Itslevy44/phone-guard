@@ -86,6 +86,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [verificationSent, setVerificationSent] = useState(false);
   const [passwordResetSent, setPasswordResetSent] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
     if (!auth) {
@@ -278,6 +279,10 @@ function App() {
 
   if (configError) return <SetupRequired message={configError} />;
   if (authLoading) return <div className="screen-center"><span className="spinner" />Checking session…</div>;
+  if (!user && !showLogin) {
+    return <LandingPage onSignIn={() => setShowLogin(true)} />;
+  }
+
   if (!user) {
     return (
       <main className="login-layout">
@@ -412,6 +417,92 @@ function State({ value, label }: { value: boolean; label: string }) {
 
 function SetupRequired({ message }: { message: string }) {
   return <main className="verify-panel"><div className="brand-mark">P</div><span className="eyebrow">SETUP REQUIRED</span><h1>Connect the dashboard</h1><p className="muted">{message}</p><p className="muted">See <code>web/README.md</code> for Firebase and Vercel configuration.</p></main>;
+}
+
+function LandingPage({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div style={{ minHeight: "100vh", background: "#f5f6f4" }}>
+      <header className="landing-topbar">
+        <a className="brand" href="#" aria-label="PhoneGuard">
+          <span className="brand-mark small">P</span>
+          <span>phoneguard<span className="brand-period">.</span></span>
+        </a>
+        <button className="btn-signin" onClick={onSignIn}>Sign in</button>
+      </header>
+
+      <div className="landing">
+        {/* Hero */}
+        <section className="landing-hero">
+          <div className="brand-mark">P</div>
+          <h1>Your phone.<br />Protected.</h1>
+          <p>Free anti-theft protection for Android. Set up once, recover fast.</p>
+        </section>
+
+        {/* Download */}
+        <section className="landing-section">
+          <h2>Get the app</h2>
+          <div className="download-box">
+            <a
+              className="button-download"
+              href="https://github.com/itslevy44/phone-guard/releases/latest/download/app-debug.apk"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ⬇ Download PhoneGuard APK
+            </a>
+            <p>Android 8.0 and above · Free · No subscription</p>
+          </div>
+        </section>
+
+        {/* Setup steps */}
+        <section className="landing-section">
+          <h2>How to set up</h2>
+          <div className="steps-list">
+            {[
+              { title: "Download and install the APK", detail: "Transfer to your Android phone and install it. You may need to allow installs from unknown sources." },
+              { title: "Create an account and register your device", detail: "Open PhoneGuard, sign up, go to Devices and register this phone. Enable Remote Protection." },
+              { title: "If your phone is stolen, come back here", detail: "Sign in to this dashboard and click Report phone lost. That's it." },
+            ].map((s, i) => (
+              <div className="step-row" key={i}>
+                <div className="step-num">{i + 1}</div>
+                <div className="step-text">
+                  <strong>{s.title}</strong>
+                  <p>{s.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Recovery */}
+        <section className="landing-section">
+          <h2>If your phone is stolen</h2>
+          <div className="recovery-list">
+            {[
+              { icon: "🌐", text: "Visit this website and sign in with your PhoneGuard account email and password." },
+              { icon: "🚨", text: 'Click "Report phone lost" — the alarm starts immediately at full volume, the screen locks, and location tracking begins.' },
+              { icon: "📍", text: "Watch the live location update every 5 seconds. Share it with the police to recover your phone." },
+              { icon: "✅", text: 'Once recovered, click "Phone recovered" and enter your credentials on the phone to stop the alarm.' },
+            ].map((item, i) => (
+              <div className="recovery-item" key={i}>
+                <span className="ri-icon">{item.icon}</span>
+                <p>{item.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Sign-in CTA */}
+        <section className="signin-cta">
+          <h2>Already registered?</h2>
+          <p>Sign in to your owner dashboard to manage your devices and send recovery commands.</p>
+          <button className="button-cta" onClick={onSignIn}>
+            Sign in to dashboard →
+          </button>
+        </section>
+      </div>
+    </div>
+  );
 }
 
 export default App;

@@ -318,3 +318,33 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ── Landing page ─────────────────────────────────────────────────────── */
+.landing { width: min(960px, calc(100% - 40px)); margin: 0 auto; padding: 32px 0 72px; display: flex; flex-direction: column; gap: 48px; }
+.landing-hero { text-align: center; padding: 56px 20px 24px; }
+.landing-hero .brand-mark { width: 72px; height: 72px; font-size: 34px; border-radius: 22px; margin: 0 auto 24px; }
+.landing-hero h1 { margin: 0 0 12px; font-family: Manrope, sans-serif; font-size: clamp(2rem, 6vw, 3.2rem); font-weight: 800; letter-spacing: -1.5px; color: var(--ink); line-height: 1.1; }
+.landing-hero p { margin: 0; color: var(--muted); font-size: 1.05rem; max-width: 460px; margin: 0 auto; }
+.landing-section { display: flex; flex-direction: column; gap: 16px; }
+.landing-section h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 1.25rem; font-weight: 800; letter-spacing: -.5px; }
+.download-box { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.download-box p { margin: 0; color: var(--muted); font-size: 12px; }
+.button-download { display: inline-flex; align-items: center; gap: 10px; background: var(--green); color: #fff; border: none; border-radius: 10px; padding: 14px 28px; font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; transition: background .15s, transform .15s; }
+.button-download:hover { background: var(--green-dark); transform: translateY(-2px); }
+.steps-list { display: flex; flex-direction: column; gap: 12px; }
+.step-row { display: flex; gap: 14px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.step-num { flex: 0 0 32px; height: 32px; border-radius: 50%; background: #e8f5e9; color: var(--green); font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+.step-text strong { display: block; font-size: 14px; margin-bottom: 3px; }
+.step-text p { margin: 0; color: var(--muted); font-size: 12px; }
+.recovery-list { display: flex; flex-direction: column; gap: 10px; }
+.recovery-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #fff8f6; border: 1px solid #fae0d8; border-radius: 12px; }
+.recovery-item .ri-icon { font-size: 18px; flex: 0 0 auto; }
+.recovery-item p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.signin-cta { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 32px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.signin-cta h2 { margin: 0; font-size: 1.3rem; }
+.signin-cta p { margin: 0; color: var(--muted); font-size: 14px; }
+.button-cta { display: inline-flex; align-items: center; gap: 8px; background: var(--green); color: #fff; border: none; border-radius: 10px; padding: 13px 26px; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+.button-cta:hover { background: var(--green-dark); transform: translateY(-2px); }
+.landing-topbar { width: 100%; padding: 0 max(5vw, 20px); height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.9); position: sticky; top: 0; z-index: 10; }
+.landing-topbar .btn-signin { background: none; border: 1.5px solid var(--green); color: var(--green); border-radius: 8px; padding: 7px 18px; font-weight: 700; font-size: 13px; cursor: pointer; transition: background .15s; }
+.landing-topbar .btn-signin:hover { background: #e8f5e9; }
