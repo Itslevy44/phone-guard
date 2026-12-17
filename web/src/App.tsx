@@ -29,6 +29,7 @@ import {
   formatDate,
   lostPhoneCommands,
   locationUrl,
+  locationCardLabel,
   type Device,
   type RemoteCommand,
 } from "./dashboard";
@@ -209,7 +210,10 @@ function App() {
   async function sendCommand(command: string): Promise<void> {
     if (!user || !selectedDevice) throw new Error("Select an enrolled device first.");
     if (!commandWorkerUrl) throw new Error("Remote commands are not configured for this dashboard.");
-    const requiresProtection = command === "start_lost_mode" || command === "trigger_alarm";
+    const requiresProtection =
+      command === "start_theft_mode" ||
+      command === "start_lost_mode" ||
+      command === "trigger_alarm";
     if (requiresProtection && !selectedDevice.remoteProtectionEnabled) {
       throw new Error("Remote Protection is not enabled on this device. Enable it in the Android app first.");
     }
@@ -259,14 +263,14 @@ function App() {
 
   function reportLost() {
     if (!selectedDevice) return;
-    if (window.confirm(`Report ${selectedDevice.deviceName} as lost? PhoneGuard will request Lost Mode${selectedDevice.remoteLockEnabled ? ", screen lock" : ""}, and the alarm.`)) {
+    if (window.confirm(`Report ${selectedDevice.deviceName} as lost? PhoneGuard will start Theft Mode, location tracking, and the alarm${selectedDevice.remoteLockEnabled ? ", then lock the screen" : ""}.`)) {
       void runCommands(lostPhoneCommands(selectedDevice), "Lost phone response");
     }
   }
 
   function markRecovered() {
-    if (window.confirm(`Mark ${selectedDevice?.deviceName ?? "this phone"} as recovered? PhoneGuard will request the alarm and Lost Mode to stop.`)) {
-      void runCommands(["stop_alarm", "stop_lost_mode"], "Recovery");
+    if (window.confirm(`Mark ${selectedDevice?.deviceName ?? "this phone"} as recovered? PhoneGuard will stop Theft Mode, location tracking, and the alarm.`)) {
+      void runCommands(["stop_theft_mode"], "Recovery");
     }
   }
 
@@ -361,15 +365,15 @@ function App() {
                   </div>
                   <div className="location-card">
                     <div className="location-icon">⌖</div>
-                    <div className="location-copy"><span className="eyebrow">LAST KNOWN LOCATION</span><strong>{selectedDevice.locationLatitude !== null && selectedDevice.locationLongitude !== null ? `${selectedDevice.locationLatitude.toFixed(5)}, ${selectedDevice.locationLongitude.toFixed(5)}` : "No location shared yet"}</strong><small>Updated {formatDate(selectedDevice.locationUpdatedAt)}</small></div>
+                    <div className="location-copy"><span className="eyebrow">{locationCardLabel(selectedDevice)}</span><strong>{selectedDevice.locationLatitude !== null && selectedDevice.locationLongitude !== null ? `${selectedDevice.locationLatitude.toFixed(5)}, ${selectedDevice.locationLongitude.toFixed(5)}` : "No location shared yet"}</strong><small>{selectedDevice.isLostModeActive ? "Live · updated " : "Updated "}{formatDate(selectedDevice.locationUpdatedAt)}</small></div>
                     {locationUrl(selectedDevice) && <a className="button button-secondary map-button" href={locationUrl(selectedDevice)!} target="_blank" rel="noreferrer">Open map <span aria-hidden="true">↗</span></a>}
                   </div>
                   <p className="last-seen">Last registered with PhoneGuard: {formatDate(selectedDevice.lastSeen)}</p>
                   <div className="control-section">
                     <div className="control-heading"><div><h3>Recovery actions</h3><p>Requests are sent securely to the enrolled phone.</p></div><span className="relay-note">PHONE MUST BE ONLINE</span></div>
                     <div className="action-grid">
-                      <button className="button button-danger" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={reportLost}><span className="action-icon">!</span><span><strong>Report phone lost</strong><small>Lost Mode{selectedDevice.remoteLockEnabled ? " + screen lock" : ""} + alarm</small></span></button>
-                      <button className="button button-secondary" disabled={busy} onClick={markRecovered}><span className="action-icon">✓</span><span><strong>Phone recovered</strong><small>Request alarm + Lost Mode stop</small></span></button>
+                      <button className="button button-danger" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={reportLost}><span className="action-icon">!</span><span><strong>Report phone lost</strong><small>Theft Mode + location + alarm{selectedDevice.remoteLockEnabled ? " + screen lock" : ""}</small></span></button>
+                      <button className="button button-secondary" disabled={busy} onClick={markRecovered}><span className="action-icon">✓</span><span><strong>Phone recovered</strong><small>Stop Theft Mode + alarm</small></span></button>
                       <button className="button button-secondary" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={() => void runCommands(["trigger_alarm"], "Alarm")}><span className="action-icon">♫</span><span><strong>Trigger alarm</strong><small>Ring this phone</small></span></button>
                       {selectedDevice.remoteLockEnabled && <button className="button button-secondary" disabled={busy || !selectedDevice.remoteProtectionEnabled} onClick={() => void runCommands(["lock_screen"], "Screen lock")}><span className="action-icon">▣</span><span><strong>Lock screen</strong><small>Lock this phone now</small></span></button>}
                       <button className="button button-secondary" disabled={busy} onClick={() => void runCommands(["stop_alarm"], "Stop alarm")}><span className="action-icon">◼</span><span><strong>Stop alarm</strong><small>Silence the PhoneGuard alarm</small></span></button>

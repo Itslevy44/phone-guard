@@ -16,6 +16,8 @@
 - Added an opt-in Android screen-lock policy. The owner must activate PhoneGuard's Android Device Administrator permission and have a secure screen credential; the Worker only accepts `lock_screen` when the device record has remote screen lock enabled.
 - Fixed the alarm command being rejected when Android notifications were disabled; playback no longer depends on notification permission, and the dashboard's active-alarm flag is now set only after MediaPlayer starts.
 - Fixed command acknowledgment timing by recording the dispatch state before sending FCM, so an immediately delivered message can acknowledge against the Firestore rule.
+- Fixed manual location updates failing with only a generic "could not get a location" error. The app now detects when Android's Location toggle is off and says so, offers an on-card button that opens the phone's location settings, retries location capture with balanced power accuracy after the high-accuracy request, falls back to the cached fix with its real capture time, and labels saved fixes older than two minutes as cached with their age. Lost Mode performs the same Location-toggle check before requesting updates and reports inactive instead of silently never reporting. Fresh debug APK built with the fix; reinstall it on the enrolled phone.
+- Completed the full lost-phone recovery flow on the phone: Theft Mode locks the screen when remote screen lock is enabled, tracks location about every 5 seconds, and rings the alarm at maximum alarm-stream volume with a guard that resets any alarm-volume reduction while the alarm plays. The Lost Mode and alarm notifications no longer expose a stop action, and stopping Lost Mode, the alarm, Remote Protection, or signing out while either is active requires re-entering this PhoneGuard account's email and password, verified to resolve to the same owner UID. A boot receiver resumes the alarm and tracking after a restart while Theft Mode is active. The dashboard labels the location card `LIVE LOCATION · THEFT MODE ACTIVE` while pings stream in. Fresh debug APK rebuilt with all of this.
 
 ## Current phase
 
@@ -26,6 +28,8 @@ Web dashboard and Android recovery-command integration. The production dashboard
 - Created `web/` React/Vite dashboard, setup documentation, environment template and formatting tests.
 - Updated Android alarm handling, device-admin opt-in screen locking, dashboard lost-phone actions, and the Worker command dispatch timing.
 - Updated dashboard chunk warning threshold, README setup/limitations, and `PHONEGUARD_DEVELOPMENT_GUIDELINES.md`.
+- Replaced `app/src/main/kotlin/com/phoneguard/app/data/dashboard/CurrentLocationProvider.kt` entirely (Location-toggle detection, priority fallback, cached-fix retention) and updated `MainScreenViewModel.kt`, `MainScreen.kt`, `LostModeLocationService.kt`, `app/src/main/res/values/strings.xml`, and `app/src/test/kotlin/com/phoneguard/app/ui/main/MainScreenViewModelTest.kt` with matching targeted edits; the debug APK was rebuilt.
+- Added `app/src/main/kotlin/com/phoneguard/app/service/PhoneGuardBootReceiver.kt` plus the `RECEIVE_BOOT_COMPLETED` manifest permission and receiver entry; updated `AntiTheftAlarmService.kt` (maximum alarm volume, volume-reset guard, no notification stop action), `LostModeLocationService.kt` (5-second updates, no notification stop action), `PhoneGuardMessagingService.kt` (Theft Mode screen lock with per-component failure acknowledgement), `MainScreen.kt`/`MainScreenViewModel.kt` (owner email-and-password verification dialog gating phone-side stops, Remote Protection disable and sign-out), `app/src/androidTest/kotlin/com/phoneguard/app/ui/main/MainScreenTest.kt`, `web/src/dashboard.ts`, `web/src/App.tsx` and `web/src/dashboard.test.ts` (live location card label).
 
 ## Dependencies added
 
@@ -40,7 +44,7 @@ The web project declares React, Firebase, Vite, TypeScript and Vitest in `web/pa
 
 ## Validation to run
 
-From `web/`: `npm test` (5 tests) and `npm run build` pass without the former chunk warning. The 503 kB Firestore chunk is 134 kB gzipped.
+From `web/`: `npm test` (6 tests) and `npm run build` pass without the former chunk warning. The 503 kB Firestore chunk is 134 kB gzipped.
 
 From `worker/`: `npm test` (6 tests) and `npm run check` pass. The updated Worker is deployed; live production-origin CORS preflight returns 204 and unsigned command POST returns 401 with the expected CORS response header.
 

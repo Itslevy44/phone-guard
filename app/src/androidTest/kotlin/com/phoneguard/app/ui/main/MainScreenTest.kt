@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.phoneguard.app.data.auth.AuthAccount
+import com.phoneguard.app.data.auth.AuthRepository
 import com.phoneguard.app.data.dashboard.CurrentLocationProvider
 import com.phoneguard.app.data.dashboard.DashboardRepository
 import com.phoneguard.app.data.dashboard.DeviceCommand
@@ -28,7 +29,11 @@ class MainScreenTest {
       MainScreen(
         account = account,
         onLogout = {},
-        viewModel = MainScreenViewModel(FakeDashboardRepository(), CurrentLocationProvider { null }),
+        viewModel = MainScreenViewModel(
+          FakeDashboardRepository(),
+          CurrentLocationProvider { null },
+          FakeAuthRepository(),
+        ),
       )
     }
   }
@@ -74,6 +79,10 @@ private class FakeDashboardRepository : DashboardRepository {
     error("Not used by this test")
   }
 
+  override suspend fun setRemoteLockEnabled(userId: String, enabled: Boolean) {
+    error("Not used by this test")
+  }
+
   override suspend fun sendDeviceCommand(deviceId: String, command: DeviceCommand): String {
     error("Not used by this test")
   }
@@ -89,4 +98,28 @@ private class FakeDashboardRepository : DashboardRepository {
   override suspend fun setLostModeActive(userId: String, isActive: Boolean) {
     error("Not used by this test")
   }
+}
+
+private class FakeAuthRepository : AuthRepository {
+  override suspend fun currentAccount(): AuthAccount =
+    AuthAccount("test-user", "user@example.com", "Test User", emailVerified = true)
+
+  override suspend fun signIn(email: String, password: String): AuthAccount =
+    currentAccount()
+
+  override suspend fun register(
+    fullName: String,
+    email: String,
+    password: String,
+  ): com.phoneguard.app.data.auth.RegistrationOutcome =
+    error("Not used by this test")
+
+  override suspend fun saveProfile(fullName: String): AuthAccount =
+    error("Not used by this test")
+
+  override suspend fun resendVerification() = Unit
+
+  override suspend fun sendPasswordReset(email: String) = Unit
+
+  override suspend fun signOut() = Unit
 }

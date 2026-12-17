@@ -22,13 +22,15 @@ interface GoogleTokenResponse {
 }
 
 const commandNames = new Set([
+  "start_theft_mode",
+  "stop_theft_mode",
   "start_lost_mode",
   "stop_lost_mode",
   "lock_screen",
   "trigger_alarm",
   "stop_alarm",
 ]);
-const stopCommands = new Set(["stop_lost_mode", "stop_alarm"]);
+const stopCommands = new Set(["stop_theft_mode", "stop_lost_mode", "stop_alarm"]);
 const deviceIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const firebaseAuthKeys = createRemoteJWKSet(

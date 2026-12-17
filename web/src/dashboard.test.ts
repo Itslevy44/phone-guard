@@ -4,6 +4,7 @@ import {
   commandFailureReason,
   commandStatusLabel,
   locationUrl,
+  locationCardLabel,
   lostPhoneCommands,
 } from "./dashboard";
 
@@ -37,15 +38,18 @@ describe("dashboard formatting", () => {
     expect(commandFailureReason({ error: null, failureReason: null })).toBeNull();
   });
 
+  it("labels the location card as live while Theft Mode is active", () => {
+    expect(locationCardLabel({ isLostModeActive: true })).toBe("LIVE LOCATION · THEFT MODE ACTIVE");
+    expect(locationCardLabel({ isLostModeActive: false })).toBe("LAST KNOWN LOCATION");
+  });
+
   it("only requests screen lock in the lost-phone flow when the owner enabled it", () => {
     expect(lostPhoneCommands({ remoteLockEnabled: false })).toEqual([
-      "start_lost_mode",
-      "trigger_alarm",
+      "start_theft_mode",
     ]);
     expect(lostPhoneCommands({ remoteLockEnabled: true })).toEqual([
-      "start_lost_mode",
+      "start_theft_mode",
       "lock_screen",
-      "trigger_alarm",
     ]);
   });
 });

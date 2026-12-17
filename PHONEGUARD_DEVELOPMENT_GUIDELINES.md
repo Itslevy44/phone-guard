@@ -659,7 +659,8 @@ The device identity design must prevent accidental registration collisions and u
 - PhoneGuard stores a random installation UUID in the app's no-backup storage; it does not use an IMEI, serial number, or hardware identifier.
 - Device records are scoped to `users/{uid}/devices/{installationId}` and the existing owner-only Firestore rules apply.
 - Online status is not shown because background heartbeats are not implemented; `lastSeen` currently reflects the last registration.
-- Location updates are user-triggered while the app is open. The app explains the purpose before asking for coarse or fine location permission. It requests a high-accuracy fix and can fall back to Android's cached last-known fix while preserving the original capture time.
+- Location updates are user-triggered while the app is open. The app explains the purpose before asking for coarse or fine location permission. It first checks whether Android's Location setting is on; when it is off, the update stops with an explicit "Location is turned off" message and an on-card action that opens the phone's location settings. When Location is on, it requests a high-accuracy fix, retries with balanced power accuracy, then falls back to Android's cached last-known fix, always preserving the original capture time. Saved fixes older than two minutes are reported as cached with their age in minutes.
+- The Lost Mode foreground service performs the same Location-setting check before requesting updates. When Location is off it stops tracking, keeps the error visible in the notification, and reports Lost Mode inactive to the dashboard instead of silently never reporting.
 - The dashboard labels saved coordinates as a last known location and shows when they were recorded.
 - The Android dashboard has Home, Devices and Account tabs. Lost Mode can share location from an explicitly opted-in device through a visible foreground service.
 - The Cloudflare Worker relay is deployed at `https://phoneguard-command-relay.kiprotichlevy0.workers.dev`; the Android debug APK has been built with this exact URL. Browser CORS is configured for local Vite development only. Real phone delivery still requires an enrolled, online test device.
@@ -680,7 +681,11 @@ Authentication is complete. Continue with the recovery workflow in small, testab
 
 ## Phase 2: Location reliability and Lost Mode
 
-- When the user requests location, try for a fresh high-accuracy fix; if unavailable, use a cached fix only when available and preserve its original capture time.
+- DONE: When the user requests location, try for a fresh high-accuracy fix; retry balanced power accuracy; then use a cached fix only when available and preserve its original capture time. Detect the Android Location toggle being off and route the owner to the phone's location settings.
+- DONE: Theft Mode (`start_theft_mode`) starts location tracking at roughly 5-second intervals, starts the alarm at maximum alarm-stream volume, and also locks the screen when remote screen lock is enabled. Each component failure is acknowledged with its own reason so the dashboard shows exactly what ran.
+- DONE: While the alarm sounds, PhoneGuard raises the alarm stream to its maximum and watches Android's volume setting; any alarm-volume reduction is reset to maximum for as long as the alarm plays.
+- DONE: The Lost Mode and alarm notifications no longer offer a stop action. Stopping Lost Mode, the alarm or Remote Protection, or signing out while either is active on the phone requires re-entering this PhoneGuard account's email and password, which must resolve to the same owner UID.
+- DONE: A boot receiver resumes the alarm and location tracking after the phone restarts while Theft Mode is active, retrying briefly if Android defers foreground service starts. Force-stopped apps cannot resume; document that limitation.
 - Display the timestamp and identify old coordinates as last known, never as live.
 - Keep Lost Mode location sharing visible, opt-in and active only while Lost Mode is enabled. Android, GPS, permissions, power and connectivity can interrupt updates.
 - Test on the Infinix Hot 40i with Location enabled, app permissions granted, and both indoor/outdoor conditions. Verify the timestamp reflects the actual fix time.
@@ -705,6 +710,7 @@ Authentication is complete. Continue with the recovery workflow in small, testab
 - A separate React/Vite web client now exists in `web/`. It supports verified account sign-in, owner-scoped device listing, last-known location with timestamp, Lost Mode/alarm requests, recovery requests and recent command-state updates.
 - Use Firebase Authentication for owner identity and call a trusted server endpoint/Worker for commands. Enforce ownership and protection opt-in on the server for every command; never put service-account secrets in React/Vercel client-side environment variables.
 - The owner signs in and selects one device; reporting it lost requests Lost Mode and alarm sequentially. On recovery, the owner requests alarm and Lost Mode stop. Partial failures are reported. Do not submit a raw device password to the web app. Require deliberate confirmation before these multi-action operations.
+- DONE: The dashboard subscribes to live device and command documents, so Theft Mode location pings appear without a refresh. While Theft Mode is active the location card is labeled `LIVE LOCATION · THEFT MODE ACTIVE`; otherwise it stays `LAST KNOWN LOCATION` with its timestamp.
 - Show command status as queued, sent to FCM, delivered/failed when acknowledged, and distinguish command acceptance from device execution.
 - Configure Vercel environment variables only for public Firebase client configuration and the Worker URL. Keep privileged credentials in Wrangler secrets. Vercel project/domain configuration remains to be completed.
 
@@ -723,7 +729,9 @@ Test:
 - Device ownership.
 - Remote command authorization, acknowledgement and duplicate/replay handling.
 - Location permissions.
-- Alarm behavior.
+- Alarm behavior, including full alarm volume and the volume-reset guard during Theft Mode.
+- Owner email-and-password verification before any phone-side stop of Lost Mode, the alarm, Remote Protection or sign-out.
+- Reboot resume of the alarm and location tracking while Theft Mode is active.
 - Lost/recovered transitions.
 - Network interruptions.
 - Firebase security rules.

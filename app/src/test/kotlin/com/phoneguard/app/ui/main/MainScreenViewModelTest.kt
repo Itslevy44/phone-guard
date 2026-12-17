@@ -1,10 +1,15 @@
 package com.phoneguard.app.ui.main
 
+import com.phoneguard.app.data.auth.AuthAccount
+import com.phoneguard.app.data.auth.AuthRepository
+import com.phoneguard.app.data.auth.RegistrationOutcome
 import com.phoneguard.app.data.dashboard.DashboardRepository
 import com.phoneguard.app.data.dashboard.CurrentLocationProvider
 import com.phoneguard.app.data.dashboard.DeviceCommand
 import com.phoneguard.app.data.dashboard.DeviceLocation
+import com.phoneguard.app.data.dashboard.LocationServicesDisabledException
 import com.phoneguard.app.data.dashboard.RegisteredDevice
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,43 +37,52 @@ class MainScreenViewModelTest {
     Dispatchers.resetMain()
   }
 
+  private fun viewModel(
+    devices: suspend () -> List<RegisteredDevice> = { emptyList() },
+    location: DeviceLocation? = null,
+    authRepository: FakeAuthRepository = FakeAuthRepository(),
+  ): MainScreenViewModel =
+    MainScreenViewModel(
+      FakeDashboardRepository(result = devices),
+      CurrentLocationProvider { location ?: throw LocationServicesDisabledException("unused") },
+      authRepository,
+    )
+
   @Test
   fun loadDevices_emitsSuccess() = runTest(dispatcher) {
     val device = RegisteredDevice("phone-1", "My phone", "Infinix", "Hot 40i", true, true, null)
-    val viewModel =
-      MainScreenViewModel(FakeDashboardRepository { listOf(device) }, CurrentLocationProvider { null })
+    val testViewModel = viewModel(devices = { listOf(device) })
 
-    viewModel.loadDevices("user-1")
+    testViewModel.loadDevices("user-1")
     advanceUntilIdle()
 
-    assertEquals(MainScreenUiState.Success(listOf(device)), viewModel.uiState.value)
+    assertEquals(MainScreenUiState.Success(listOf(device)), testViewModel.uiState.value)
   }
 
   @Test
   fun loadDevices_emitsErrorWhenRepositoryFails() = runTest(dispatcher) {
-    val viewModel =
-      MainScreenViewModel(
-        FakeDashboardRepository { throw IllegalStateException("Firestore unavailable") },
-        CurrentLocationProvider { null },
+    val testViewModel =
+      viewModel(
+        devices = { throw IllegalStateException("Firestore unavailable") },
+        location = DeviceLocation(1.0, 1.0),
       )
 
-    viewModel.loadDevices("user-1")
+    testViewModel.loadDevices("user-1")
     advanceUntilIdle()
 
-    val state = viewModel.uiState.value
+    val state = testViewModel.uiState.value
     assertTrue(state is MainScreenUiState.Error)
     assertEquals("Firestore unavailable", (state as MainScreenUiState.Error).message)
   }
 
   @Test
   fun registerThisDevice_rejectsBlankName() = runTest(dispatcher) {
-    val viewModel =
-      MainScreenViewModel(FakeDashboardRepository { emptyList() }, CurrentLocationProvider { null })
+    val testViewModel = viewModel()
 
-    viewModel.registerThisDevice("user-1", "   ")
+    testViewModel.registerThisDevice("user-1", "   ")
 
-    assertTrue(viewModel.actionState.value.isError)
-    assertEquals("Enter a name for this device.", viewModel.actionState.value.message)
+    assertTrue(testViewModel.actionState.value.isError)
+    assertEquals("Enter a name for this device.", testViewModel.actionState.value.message)
   }
 
   @Test
@@ -76,100 +90,276 @@ class MainScreenViewModelTest {
     val device = RegisteredDevice("phone-1", "My phone", "Infinix", "Hot 40i", true, false, null)
     val repository =
       FakeDashboardRepository(result = { listOf(device) }, registeredDevice = device)
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+    val testViewModel =
+      MainScreenViewModel(
+        repository,
+        CurrentLocationProvider { DeviceLocation(1.0, 1.0) },
+        FakeAuthRepository(),
+      )
 
-    viewModel.registerThisDevice("user-1", "  My phone  ")
+    testViewModel.registerThisDevice("user-1", "  My phone  ")
     advanceUntilIdle()
 
     assertEquals("user-1" to "My phone", repository.registeredWith)
-    assertEquals("This device is registered to your account.", viewModel.actionState.value.message)
-    assertEquals(MainScreenUiState.Success(listOf(device)), viewModel.uiState.value)
+    assertEquals(
+      "This device is registered to your account.",
+      testViewModel.actionState.value.message,
+    )
+    assertEquals(MainScreenUiState.Success(listOf(device)), testViewModel.uiState.value)
   }
 
   @Test
   fun removeDevice_removesAndRefreshesDeviceList() = runTest(dispatcher) {
     val repository = FakeDashboardRepository { emptyList() }
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { DeviceLocation(1.0, 1.0) }, FakeAuthRepository())
 
-    viewModel.removeDevice("user-1", "phone-1")
+    testViewModel.removeDevice("user-1", "phone-1")
     advanceUntilIdle()
 
     assertEquals("user-1" to "phone-1", repository.removed)
-    assertEquals("Device removed from your account.", viewModel.actionState.value.message)
-    assertEquals(MainScreenUiState.Success(emptyList()), viewModel.uiState.value)
+    assertEquals(
+      "Device removed from your account.",
+      testViewModel.actionState.value.message,
+    )
+    assertEquals(MainScreenUiState.Success(emptyList()), testViewModel.uiState.value)
   }
 
   @Test
   fun updateCurrentDeviceLocation_savesAndRefreshesLocation() = runTest(dispatcher) {
-    val location = DeviceLocation(37.421998, -122.084)
+    val location = DeviceLocation(37.421998, -122.084, Date(System.currentTimeMillis() - 1_000L))
     val repository = FakeDashboardRepository { emptyList() }
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { location })
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { location }, FakeAuthRepository())
 
-    viewModel.updateCurrentDeviceLocation("user-1")
+    testViewModel.updateCurrentDeviceLocation("user-1")
     advanceUntilIdle()
 
     assertEquals("user-1" to location, repository.savedLocation)
-    assertEquals(
-      "Saved the latest available location. Check its timestamp; it may be cached.",
-      viewModel.actionState.value.message,
-    )
-    assertEquals(MainScreenUiState.Success(emptyList()), viewModel.uiState.value)
+    assertEquals("Location updated for this device.", testViewModel.actionState.value.message)
+    assertEquals(MainScreenUiState.Success(emptyList()), testViewModel.uiState.value)
   }
 
   @Test
-  fun updateCurrentDeviceLocation_reportsUnavailableLocation() = runTest(dispatcher) {
-    val viewModel = MainScreenViewModel(FakeDashboardRepository { emptyList() }, CurrentLocationProvider { null })
+  fun updateCurrentDeviceLocation_labelsCachedFixWithItsAge() = runTest(dispatcher) {
+    val staleLocation =
+      DeviceLocation(37.421998, -122.084, Date(System.currentTimeMillis() - 31 * 60_000L))
+    val repository = FakeDashboardRepository { emptyList() }
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { staleLocation }, FakeAuthRepository())
 
-    viewModel.updateCurrentDeviceLocation("user-1")
+    testViewModel.updateCurrentDeviceLocation("user-1")
     advanceUntilIdle()
 
-    assertTrue(viewModel.actionState.value.isError)
+    assertEquals("user-1" to staleLocation, repository.savedLocation)
+    val message = testViewModel.actionState.value.message.orEmpty()
+    assertTrue(message.startsWith("Location updated from the phone's last cached fix ("))
+    assertTrue(message.contains("minutes old)."))
+    assertTrue(message.contains("tap Update location again"))
+  }
+
+  @Test
+  fun updateCurrentDeviceLocation_reportsLocationServicesDisabledWithSettingsAction() =
+    runTest(dispatcher) {
+      val testViewModel =
+        MainScreenViewModel(
+          FakeDashboardRepository { emptyList() },
+          CurrentLocationProvider {
+            throw LocationServicesDisabledException("Location is turned off on this phone.")
+          },
+          FakeAuthRepository(),
+        )
+
+      testViewModel.updateCurrentDeviceLocation("user-1")
+      advanceUntilIdle()
+
+      assertTrue(testViewModel.actionState.value.isError)
+      assertTrue(testViewModel.actionState.value.showLocationSettingsAction)
+      assertEquals(
+        "Location is turned off on this phone.",
+        testViewModel.actionState.value.message,
+      )
+    }
+
+  @Test
+  fun updateCurrentDeviceLocation_reportsUnavailableLocation() = runTest(dispatcher) {
+    val testViewModel =
+      MainScreenViewModel(
+        FakeDashboardRepository { emptyList() },
+        CurrentLocationProvider { null },
+        FakeAuthRepository(),
+      )
+
+    testViewModel.updateCurrentDeviceLocation("user-1")
+    advanceUntilIdle()
+
+    assertTrue(testViewModel.actionState.value.isError)
     assertEquals(
-      "No location fix is available yet. Turn on Location, allow PhoneGuard location access, and try again where the phone can receive a GPS or network signal.",
-      viewModel.actionState.value.message,
+      "PhoneGuard could not get a location yet. Keep Location on, allow PhoneGuard location " +
+        "access, and try again outdoors or where the phone can reach a GPS or network signal.",
+      testViewModel.actionState.value.message,
     )
+  }
+
+  @Test
+  fun verifyOwnerAndRun_rejectsBlankCredentials() = runTest(dispatcher) {
+    val testViewModel = viewModel()
+    var ran = false
+
+    testViewModel.verifyOwnerAndRun("user-1", "  ", "", "Lost Mode is stopping.") { ran = true }
+
+    assertTrue(!ran)
+    assertTrue(testViewModel.actionState.value.isError)
+    assertEquals(
+      "Enter this phone's PhoneGuard account email and password to continue.",
+      testViewModel.actionState.value.message,
+    )
+  }
+
+  @Test
+  fun verifyOwnerAndRun_runsProtectedActionAfterMatchingAccount() = runTest(dispatcher) {
+    val authRepository = FakeAuthRepository(signedInUid = "user-1")
+    val testViewModel =
+      MainScreenViewModel(
+        FakeDashboardRepository { emptyList() },
+        CurrentLocationProvider { DeviceLocation(1.0, 1.0) },
+        authRepository,
+      )
+    var ran = false
+
+    testViewModel.verifyOwnerAndRun(
+      "user-1",
+      " owner@example.com ",
+      "secret",
+      "The alarm on this phone is stopping.",
+    ) { ran = true }
+    advanceUntilIdle()
+
+    assertTrue(ran)
+    assertEquals("owner@example.com" to "secret", authRepository.signedInWith)
+    assertEquals(
+      "Owner verified. The alarm on this phone is stopping.",
+      testViewModel.actionState.value.message,
+    )
+  }
+
+  @Test
+  fun verifyOwnerAndRun_rejectsCredentialsFromAnotherAccount() = runTest(dispatcher) {
+    val testViewModel =
+      MainScreenViewModel(
+        FakeDashboardRepository { emptyList() },
+        CurrentLocationProvider { DeviceLocation(1.0, 1.0) },
+        FakeAuthRepository(signedInUid = "user-2"),
+      )
+    var ran = false
+
+    testViewModel.verifyOwnerAndRun("user-1", "other@example.com", "secret", "Stopping.") { ran = true }
+    advanceUntilIdle()
+
+    assertTrue(!ran)
+    assertTrue(testViewModel.actionState.value.isError)
+    assertEquals(
+      "Those credentials belong to a different PhoneGuard account.",
+      testViewModel.actionState.value.message,
+    )
+  }
+
+  @Test
+  fun verifyOwnerAndRun_reportsSignInFailure() = runTest(dispatcher) {
+    val testViewModel =
+      MainScreenViewModel(
+        FakeDashboardRepository { emptyList() },
+        CurrentLocationProvider { DeviceLocation(1.0, 1.0) },
+        FakeAuthRepository(signInError = IllegalStateException("The password is invalid.")),
+      )
+    var ran = false
+
+    testViewModel.verifyOwnerAndRun("user-1", "owner@example.com", "wrong", "Stopping.") { ran = true }
+    advanceUntilIdle()
+
+    assertTrue(!ran)
+    assertTrue(testViewModel.actionState.value.isError)
+    assertEquals("The password is invalid.", testViewModel.actionState.value.message)
   }
 
   @Test
   fun setRemoteProtectionEnabled_persistsAndRefreshes() = runTest(dispatcher) {
     val repository = FakeDashboardRepository { emptyList() }
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { DeviceLocation(1.0, 1.0) }, FakeAuthRepository())
     var succeeded = false
 
-    viewModel.setRemoteProtectionEnabled("user-1", true) { succeeded = true }
+    testViewModel.setRemoteProtectionEnabled("user-1", true) { succeeded = true }
     advanceUntilIdle()
 
     assertEquals("user-1" to true, repository.remoteProtection)
     assertTrue(succeeded)
-    assertEquals(MainScreenUiState.Success(emptyList()), viewModel.uiState.value)
+    assertEquals(MainScreenUiState.Success(emptyList()), testViewModel.uiState.value)
   }
 
   @Test
   fun setRemoteLockEnabled_persistsAndRefreshes() = runTest(dispatcher) {
     val repository = FakeDashboardRepository { emptyList() }
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { DeviceLocation(1.0, 1.0) }, FakeAuthRepository())
 
-    viewModel.setRemoteLockEnabled("user-1", true)
+    testViewModel.setRemoteLockEnabled("user-1", true)
     advanceUntilIdle()
 
     assertEquals("user-1" to true, repository.remoteLock)
-    assertEquals("Remote screen lock is enabled on this phone.", viewModel.actionState.value.message)
+    assertEquals(
+      "Remote screen lock is enabled on this phone.",
+      testViewModel.actionState.value.message,
+    )
   }
 
   @Test
   fun sendDeviceCommand_reportsFcmAcceptance() = runTest(dispatcher) {
     val repository = FakeDashboardRepository { emptyList() }
-    val viewModel = MainScreenViewModel(repository, CurrentLocationProvider { null })
+    val testViewModel =
+      MainScreenViewModel(repository, CurrentLocationProvider { DeviceLocation(1.0, 1.0) }, FakeAuthRepository())
 
-    viewModel.sendDeviceCommand("phone-2", DeviceCommand.TRIGGER_ALARM)
+    testViewModel.sendDeviceCommand("phone-2", DeviceCommand.TRIGGER_ALARM)
     advanceUntilIdle()
 
     assertEquals("phone-2" to DeviceCommand.TRIGGER_ALARM, repository.sentCommand)
     assertEquals(
       "Firebase accepted the command. Waiting for the target phone; delivery is not guaranteed.",
-      viewModel.actionState.value.message,
+      testViewModel.actionState.value.message,
     )
   }
+}
+
+private class FakeAuthRepository(
+  private val signedInUid: String = "user-1",
+  private val signInError: Exception? = null,
+) : AuthRepository {
+  var signedInWith: Pair<String, String>? = null
+    private set
+
+  override suspend fun currentAccount(): AuthAccount =
+    AuthAccount(signedInUid, "owner@example.com", "Owner", emailVerified = true)
+
+  override suspend fun signIn(email: String, password: String): AuthAccount {
+    signedInWith = email to password
+    signInError?.let { throw it }
+    return AuthAccount(signedInUid, email, "Owner", emailVerified = true)
+  }
+
+  override suspend fun register(
+    fullName: String,
+    email: String,
+    password: String,
+  ): RegistrationOutcome = error("Registration is not used by these tests.")
+
+  override suspend fun saveProfile(fullName: String): AuthAccount =
+    error("Profile saving is not used by these tests.")
+
+  override suspend fun resendVerification() = Unit
+
+  override suspend fun sendPasswordReset(email: String) = Unit
+
+  override suspend fun signOut() = Unit
 }
 
 private class FakeDashboardRepository(

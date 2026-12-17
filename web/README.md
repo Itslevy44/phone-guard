@@ -39,7 +39,7 @@ Import the repository into Vercel and set **Root Directory** to `web`. Vercel de
 
 ## Behavior and limitations
 
-- “Report phone lost” requests Lost Mode, then requests a screen lock if the owner enabled it, then requests the alarm. “Phone recovered” requests `stop_alarm`, then `stop_lost_mode`. Each request is submitted separately and the UI reports partial completion if one request fails.
+- “Report phone lost” sends one `start_theft_mode` command that starts Lost Mode location tracking and the alarm together. If remote screen lock is enabled, it is requested afterward. “Phone recovered” sends one `stop_theft_mode` command to stop tracking and the alarm. Command status distinguishes relay acceptance from the phone's acknowledgment.
 - Remote screen lock is opt-in from the Android app. Android displays its administrator-activation prompt; the permission is limited to locking the screen, and a secure PIN, pattern, or password is required. It does not prevent power-off or guarantee recovery. The owner can disable remote lock in PhoneGuard and revoke the administrator permission in Android security settings.
 - The production build permits a 550 kB pre-gzip chunk because Vite's 503 kB Firestore chunk compresses to about 134 kB; this removes a misleading warning without disabling code splitting.
 - Command history updates from Firestore. The relay records `sent_to_fcm` immediately before sending the push so an immediately delivered message can be acknowledged; the relay request only returns success after Firebase accepts it. Neither state proves the phone completed the action; `delivered` is the Android app's acknowledgment.

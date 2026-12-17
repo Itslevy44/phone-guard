@@ -78,10 +78,13 @@ export function commandFailureReason(data: { error?: unknown; failureReason?: un
 
 export function lostPhoneCommands(device: Pick<Device, "remoteLockEnabled">): string[] {
   return [
-    "start_lost_mode",
+    "start_theft_mode",
     ...(device.remoteLockEnabled ? ["lock_screen"] : []),
-    "trigger_alarm",
   ];
+}
+
+export function locationCardLabel(device: Pick<Device, "isLostModeActive">): string {
+  return device.isLostModeActive ? "LIVE LOCATION · THEFT MODE ACTIVE" : "LAST KNOWN LOCATION";
 }
 
 export function errorMessage(error: unknown): string {

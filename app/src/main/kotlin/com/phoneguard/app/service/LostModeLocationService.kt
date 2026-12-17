@@ -117,6 +117,13 @@ class LostModeLocationService : Service() {
       broadcastStatus(active = false)
       return
     }
+    if (!isLocationServicesEnabled()) {
+      updateNotification(getString(R.string.lost_mode_location_error))
+      explicitlyStopped = true
+      stopTracking()
+      broadcastStatus(active = false)
+      return
+    }
 
     val request =
       LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, LOCATION_INTERVAL_MILLIS)
@@ -155,15 +162,15 @@ class LostModeLocationService : Service() {
     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
       checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+  private fun isLocationServicesEnabled(): Boolean =
+    runCatching {
+      val locationManager =
+        getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+      locationManager.allProviders.any { provider -> locationManager.isProviderEnabled(provider) }
+    }.getOrDefault(true)
+
   private fun buildNotification(content: String): Notification {
     createNotificationChannel()
-    val stopIntent =
-      PendingIntent.getForegroundService(
-        this,
-        STOP_REQUEST_CODE,
-        Intent(this, LostModeLocationService::class.java).setAction(ACTION_STOP),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
     val openAppIntent =
       PendingIntent.getActivity(
         this,
@@ -186,7 +193,6 @@ class LostModeLocationService : Service() {
       .setContentIntent(openAppIntent)
       .setOngoing(true)
       .setCategory(Notification.CATEGORY_SERVICE)
-      .addAction(0, getString(R.string.lost_mode_stop), stopIntent)
       .build()
   }
 
@@ -223,19 +229,18 @@ class LostModeLocationService : Service() {
   companion object {
     const val ACTION_STATUS_CHANGED = "com.phoneguard.app.LOST_MODE_STATUS_CHANGED"
     const val EXTRA_ACTIVE = "lost_mode_active"
+    const val PREFERENCES_NAME = "phoneguard_lost_mode"
+    const val PREFERENCE_USER_ID = "user_id"
     private const val TAG = "PhoneGuardLostMode"
 
     private const val ACTION_START = "com.phoneguard.app.action.START_LOST_MODE"
     private const val ACTION_STOP = "com.phoneguard.app.action.STOP_LOST_MODE"
     private const val EXTRA_USER_ID = "lost_mode_user_id"
-    private const val PREFERENCES_NAME = "phoneguard_lost_mode"
-    private const val PREFERENCE_USER_ID = "user_id"
     private const val NOTIFICATION_CHANNEL_ID = "lost_mode_location"
     private const val NOTIFICATION_ID = 2301
     private const val OPEN_APP_REQUEST_CODE = 2302
-    private const val STOP_REQUEST_CODE = 2303
-    private const val LOCATION_INTERVAL_MILLIS = 10_000L
-    private const val MIN_LOCATION_INTERVAL_MILLIS = 5_000L
+    private const val LOCATION_INTERVAL_MILLIS = 5_000L
+    private const val MIN_LOCATION_INTERVAL_MILLIS = 2_500L
 
     fun start(context: Context, userId: String) {
       val intent =

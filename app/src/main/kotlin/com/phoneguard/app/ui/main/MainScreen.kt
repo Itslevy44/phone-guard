@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel as lifecycleViewModel
 import com.phoneguard.app.data.auth.AuthAccount
+import com.phoneguard.app.data.auth.FirebaseAuthRepository
 import com.phoneguard.app.data.dashboard.FusedCurrentLocationProvider
 import com.phoneguard.app.data.dashboard.FirebaseDashboardRepository
 import com.phoneguard.app.data.dashboard.DeviceCommand
@@ -87,6 +88,7 @@ fun MainScreen(
       MainScreenViewModel(
         FirebaseDashboardRepository(appContext),
         FusedCurrentLocationProvider(appContext),
+        FirebaseAuthRepository(),
       )
     }
   val uiState by screenViewModel.uiState.collectAsStateWithLifecycle()
@@ -109,6 +111,19 @@ fun MainScreen(
   var newDeviceName by remember(account.uid) {
     mutableStateOf("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim().take(40))
   }
+  var pendingProtectedActionLabel by remember { mutableStateOf("") }
+  var pendingProtectedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+  var recoveryEmail by remember(account.uid) { mutableStateOf(account.email) }
+  var recoveryPassword by remember { mutableStateOf("") }
+  val isTheftResponseActive = isLostModeActive || isAlarmActive
+
+  fun requestOwnerVerification(actionLabel: String, action: () -> Unit) {
+    screenViewModel.clearActionMessage()
+    recoveryPassword = ""
+    pendingProtectedActionLabel = actionLabel
+    pendingProtectedAction = action
+  }
+
   fun completeRemoteProtectionOptIn() {
     screenViewModel.setRemoteProtectionEnabled(account.uid, true) {
       showRemoteProtectionDisclosure = false
@@ -413,6 +428,13 @@ fun MainScreen(
                   isRemoving = actionState.removingDeviceId == device.id,
                   isUpdatingLocation =
                     actionState.isUpdatingLocation && device.isThisDevice,
+                  showLocationSettingsAction = actionState.showLocationSettingsAction,
+                  onOpenLocationSettings = {
+                    appContext.startActivity(
+                      Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                  },
                   onRemove = { deviceToRemove = device },
                   onUpdateLocation = {
                     if (appContext.hasLocationPermission()) {
@@ -424,9 +446,11 @@ fun MainScreen(
                   isLostModeActive = isLostModeActive && device.isThisDevice,
                   onLostModeClick = {
                     if (isLostModeActive) {
-                      LostModeLocationService.stop(appContext)
-                      isLostModeActive = false
-                      screenViewModel.setCurrentDeviceLostModeActive(account.uid, false)
+                      requestOwnerVerification("Lost Mode is stopping on this phone.") {
+                        LostModeLocationService.stop(appContext)
+                        isLostModeActive = false
+                        screenViewModel.setCurrentDeviceLostModeActive(account.uid, false)
+                      }
                     } else if (device.remoteProtectionEnabled) {
                       LostModeLocationService.start(appContext, account.uid)
                       isLostModeActive = true
@@ -440,13 +464,22 @@ fun MainScreen(
                   isScreenLockAdminActive = isScreenLockAdminActive,
                   onRemoteProtectionClick = {
                     if (device.remoteProtectionEnabled) {
-                      screenViewModel.setRemoteProtectionEnabled(account.uid, false) {
-                        LostModeLocationService.stop(appContext)
-                        AntiTheftAlarmService.stop(appContext, account.uid)
-                        isLostModeActive = false
-                        isAlarmActive = false
-                        screenViewModel.setCurrentDeviceLostModeActive(account.uid, false)
-                        screenViewModel.setAlarmActive(account.uid, false)
+                      val disableProtection = {
+                        screenViewModel.setRemoteProtectionEnabled(account.uid, false) {
+                          LostModeLocationService.stop(appContext)
+                          AntiTheftAlarmService.stop(appContext, account.uid)
+                          isLostModeActive = false
+                          isAlarmActive = false
+                          screenViewModel.setCurrentDeviceLostModeActive(account.uid, false)
+                          screenViewModel.setAlarmActive(account.uid, false)
+                        }
+                      }
+                      if (isTheftResponseActive) {
+                        requestOwnerVerification(
+                          "Lost Mode, the alarm, and Remote Protection are stopping on this phone.",
+                        ) { disableProtection() }
+                      } else {
+                        disableProtection()
                       }
                     } else {
                       startLostModeAfterPermission = false
@@ -457,9 +490,11 @@ fun MainScreen(
                     pendingRemoteCommand = device to command
                   },
                   onStopLocalAlarm = {
-                    AntiTheftAlarmService.stop(appContext, account.uid)
-                    isAlarmActive = false
-                    screenViewModel.setAlarmActive(account.uid, false)
+                    requestOwnerVerification("The alarm on this phone is stopping.") {
+                      AntiTheftAlarmService.stop(appContext, account.uid)
+                      isAlarmActive = false
+                      screenViewModel.setAlarmActive(account.uid, false)
+                    }
                   },
                   onScreenLockClick = {
                     if (device.remoteLockEnabled) {
@@ -522,10 +557,22 @@ fun MainScreen(
       confirmButton = {
         TextButton(
           onClick = {
-            showAccountSettings = false
-            LostModeLocationService.stop(appContext)
-            AntiTheftAlarmService.stop(appContext, account.uid)
-            onLogout()
+            val signOutNow = {
+              showAccountSettings = false
+              LostModeLocationService.stop(appContext)
+              AntiTheftAlarmService.stop(appContext, account.uid)
+              isLostModeActive = false
+              isAlarmActive = false
+              onLogout()
+            }
+            if (isTheftResponseActive) {
+              showAccountSettings = false
+              requestOwnerVerification(
+                "Lost Mode, the alarm, and Remote Protection are stopping before signing out.",
+              ) { signOutNow() }
+            } else {
+              signOutNow()
+            }
           }
         ) {
           Text("Log out")
@@ -745,6 +792,79 @@ fun MainScreen(
     )
   }
 
+  pendingProtectedAction?.let {
+    AlertDialog(
+      onDismissRequest = {
+        if (!actionState.isBusy) {
+          pendingProtectedAction = null
+          pendingProtectedActionLabel = ""
+        }
+      },
+      title = { Text("Verify this phone's owner") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Text(
+            "Stopping Lost Mode, the alarm, Remote Protection, or signing out while PhoneGuard is " +
+              "responding to a lost phone requires this PhoneGuard account's email and password. " +
+              "Action: ${pendingProtectedActionLabel.ifBlank { "stop the lost-phone response" }}.",
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          OutlinedTextField(
+            value = recoveryEmail,
+            onValueChange = { recoveryEmail = it },
+            label = { Text("Account email") },
+            singleLine = true,
+            enabled = !actionState.isBusy,
+          )
+          OutlinedTextField(
+            value = recoveryPassword,
+            onValueChange = { recoveryPassword = it },
+            label = { Text("Account password") },
+            singleLine = true,
+            enabled = !actionState.isBusy,
+          )
+          actionState.message?.let {
+            Text(
+              it,
+              color = if (actionState.isError) MaterialTheme.colorScheme.error
+              else MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(
+          enabled = !actionState.isBusy,
+          onClick = {
+            screenViewModel.verifyOwnerAndRun(
+              account.uid,
+              recoveryEmail,
+              recoveryPassword,
+              pendingProtectedActionLabel.ifBlank { "The lost-phone response is stopping." },
+            ) {
+              pendingProtectedAction?.invoke()
+              pendingProtectedAction = null
+              pendingProtectedActionLabel = ""
+            }
+          },
+        ) {
+          Text(if (actionState.isVerifyingOwner) "Verifying…" else "Verify and continue")
+        }
+      },
+      dismissButton = {
+        TextButton(
+          enabled = !actionState.isBusy,
+          onClick = {
+            pendingProtectedAction = null
+            pendingProtectedActionLabel = ""
+          }
+        ) {
+          Text("Cancel")
+        }
+      },
+    )
+  }
+
   pendingRemoteCommand?.let { (device, command) ->
     val commandLabel =
       when (command) {
@@ -753,6 +873,7 @@ fun MainScreen(
         DeviceCommand.LOCK_SCREEN -> "lock the screen"
         DeviceCommand.TRIGGER_ALARM -> "trigger the alarm"
         DeviceCommand.STOP_ALARM -> "stop the alarm"
+        else -> command.wireValue.replace('_', ' ')
       }
     AlertDialog(
       onDismissRequest = { pendingRemoteCommand = null },
@@ -901,6 +1022,8 @@ private fun DeviceCard(
   isBusy: Boolean,
   isRemoving: Boolean,
   isUpdatingLocation: Boolean,
+  showLocationSettingsAction: Boolean,
+  onOpenLocationSettings: () -> Unit,
   isLostModeActive: Boolean,
   isAlarmActive: Boolean,
   isScreenLockAdminActive: Boolean,
@@ -1017,6 +1140,15 @@ private fun DeviceCard(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(if (isUpdatingLocation) "Updating location…" else "Update location")
+        }
+        if (showLocationSettingsAction) {
+          TextButton(
+            onClick = onOpenLocationSettings,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text("Open this phone's location settings")
+          }
         }
         Button(
           onClick = onLostModeClick,

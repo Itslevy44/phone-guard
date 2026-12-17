@@ -7,11 +7,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import com.phoneguard.app.MainActivity
 import com.phoneguard.app.R
@@ -27,9 +32,12 @@ import kotlinx.coroutines.withContext
 class AntiTheftAlarmService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val dashboardRepository by lazy { FirebaseDashboardRepository(applicationContext) }
+  private val audioManager by lazy { getSystemService(AudioManager::class.java) }
+  private val volumeHandler by lazy { Handler(Looper.getMainLooper()) }
   private var ownerUid: String? = null
   private var explicitlyStopped = false
   private var mediaPlayer: MediaPlayer? = null
+  private var volumeGuard: ContentObserver? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +85,8 @@ class AntiTheftAlarmService : Service() {
 
   private fun startSound() {
     releasePlayer()
+    raiseAlarmVolumeToMax()
+    registerVolumeGuard()
     val alarmUri =
       RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -159,6 +169,7 @@ class AntiTheftAlarmService : Service() {
   }
 
   private fun releasePlayer() {
+    unregisterVolumeGuard()
     mediaPlayer?.let { player ->
       runCatching { player.stop() }
       player.release()
@@ -166,19 +177,43 @@ class AntiTheftAlarmService : Service() {
     mediaPlayer = null
   }
 
+  private fun raiseAlarmVolumeToMax() {
+    val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+    if (maxVolume <= 0) return
+    if (audioManager.getStreamVolume(AudioManager.STREAM_ALARM) < maxVolume) {
+      runCatching {
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
+      }
+    }
+  }
+
+  private fun registerVolumeGuard() {
+    if (volumeGuard != null) return
+    val observer =
+      object : ContentObserver(volumeHandler) {
+        override fun onChange(selfChange: Boolean) {
+          if (mediaPlayer != null && !explicitlyStopped) raiseAlarmVolumeToMax()
+        }
+      }
+    contentResolver.registerContentObserver(
+      Settings.System.getUriFor(VOLUME_ALARM_SETTING_KEY),
+      false,
+      observer,
+    )
+    volumeGuard = observer
+  }
+
+  private fun unregisterVolumeGuard() {
+    volumeGuard?.let { observer ->
+      runCatching { contentResolver.unregisterContentObserver(observer) }
+    }
+    volumeGuard = null
+  }
+
   private fun buildNotification(
     content: String = getString(R.string.alarm_notification_text)
   ): Notification {
     createNotificationChannel()
-    val stopIntent =
-      PendingIntent.getForegroundService(
-        this,
-        STOP_REQUEST_CODE,
-        Intent(this, AntiTheftAlarmService::class.java)
-          .setAction(ACTION_STOP)
-          .putExtra(EXTRA_OWNER_UID, ownerUid),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
     val openAppIntent =
       PendingIntent.getActivity(
         this,
@@ -193,13 +228,6 @@ class AntiTheftAlarmService : Service() {
       .setContentIntent(openAppIntent)
       .setOngoing(true)
       .setCategory(Notification.CATEGORY_ALARM)
-      .addAction(
-        Notification.Action.Builder(
-          android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher),
-          getString(R.string.alarm_stop),
-          stopIntent,
-        ).build()
-      )
       .build()
   }
 
@@ -231,17 +259,17 @@ class AntiTheftAlarmService : Service() {
   companion object {
     const val ACTION_STATUS_CHANGED = "com.phoneguard.app.ALARM_STATUS_CHANGED"
     const val EXTRA_ACTIVE = "alarm_active"
+    const val PREFERENCES_NAME = "phoneguard_alarm"
+    const val PREFERENCE_OWNER_UID = "owner_uid"
     private const val TAG = "PhoneGuardAlarm"
 
     private const val ACTION_START = "com.phoneguard.app.action.START_ALARM"
     private const val ACTION_STOP = "com.phoneguard.app.action.STOP_ALARM"
     private const val EXTRA_OWNER_UID = "owner_uid"
-    private const val PREFERENCES_NAME = "phoneguard_alarm"
-    private const val PREFERENCE_OWNER_UID = "owner_uid"
+    private const val VOLUME_ALARM_SETTING_KEY = "volume_alarm"
     private const val NOTIFICATION_CHANNEL_ID = "anti_theft_alarm"
     private const val NOTIFICATION_ID = 2304
     private const val OPEN_APP_REQUEST_CODE = 2305
-    private const val STOP_REQUEST_CODE = 2306
 
     fun start(context: Context, ownerUid: String) {
       val intent =

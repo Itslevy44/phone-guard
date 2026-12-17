@@ -111,6 +111,64 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     }
 
     when (command) {
+      DeviceCommand.START_THEFT_MODE -> {
+        val startupFailures = mutableListOf<String>()
+        var locationStarted = false
+        var alarmStarted = false
+
+        if (hasBackgroundLocationPermission()) {
+          try {
+            LostModeLocationService.startFromRemote(applicationContext, ownerUid)
+            locationStarted = true
+          } catch (exception: RuntimeException) {
+            startupFailures +=
+              "Location tracking could not start: " +
+                (exception.message?.takeIf(String::isNotBlank) ?: "Android rejected the service start.")
+          }
+        } else {
+          startupFailures +=
+            "Allow all the time location access is required for remote location tracking."
+        }
+
+        try {
+          AntiTheftAlarmService.start(applicationContext, ownerUid)
+          alarmStarted = true
+        } catch (exception: RuntimeException) {
+          startupFailures +=
+            "The alarm could not start: " +
+              (exception.message?.takeIf(String::isNotBlank) ?: "Android rejected the service start.")
+        }
+
+        if (device.getBoolean("remoteLockEnabled") == true) {
+          try {
+            RemoteScreenLock.lockNow(applicationContext)
+          } catch (exception: RuntimeException) {
+            startupFailures +=
+              "The screen lock could not run: " +
+                (exception.message?.takeIf(String::isNotBlank)
+                  ?: "PhoneGuard screen-lock access is not active on this phone.")
+          }
+        }
+
+        if (startupFailures.isNotEmpty()) {
+          val startedServices = mutableMapOf<String, Any>()
+          if (locationStarted) startedServices["isLostModeActive"] = true
+          if (alarmStarted) startedServices["isAlarmActive"] = true
+          if (startedServices.isNotEmpty()) deviceRef.update(startedServices).await()
+          acknowledge(
+            ownerUid,
+            deviceId,
+            commandId,
+            "failed",
+            startupFailures.joinToString(" "),
+          )
+          return
+        }
+      }
+      DeviceCommand.STOP_THEFT_MODE -> {
+        AntiTheftAlarmService.stop(applicationContext, ownerUid)
+        LostModeLocationService.stop(applicationContext)
+      }
       DeviceCommand.START_LOST_MODE -> {
         if (!hasBackgroundLocationPermission()) {
           acknowledge(
@@ -133,6 +191,19 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     }
 
     when (command) {
+      DeviceCommand.START_THEFT_MODE -> deviceRef.update(
+        mapOf(
+          "isLostModeActive" to true,
+          "isAlarmActive" to true,
+        ),
+      ).await()
+      DeviceCommand.STOP_THEFT_MODE ->
+        deviceRef.update(
+          mapOf(
+            "isLostModeActive" to false,
+            "isAlarmActive" to false,
+          ),
+        ).await()
       DeviceCommand.START_LOST_MODE -> deviceRef.update("isLostModeActive", true).await()
       DeviceCommand.STOP_LOST_MODE -> deviceRef.update("isLostModeActive", false).await()
       DeviceCommand.LOCK_SCREEN -> Unit
@@ -180,6 +251,11 @@ class PhoneGuardMessagingService : FirebaseMessagingService() {
     const val USERS_COLLECTION = "users"
     const val DEVICES_COLLECTION = "devices"
     const val COMMANDS_COLLECTION = "commands"
-    val STOP_COMMANDS = setOf(DeviceCommand.STOP_LOST_MODE, DeviceCommand.STOP_ALARM)
+    val STOP_COMMANDS =
+      setOf(
+        DeviceCommand.STOP_THEFT_MODE,
+        DeviceCommand.STOP_LOST_MODE,
+        DeviceCommand.STOP_ALARM,
+      )
   }
 }

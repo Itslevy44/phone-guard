@@ -26,6 +26,8 @@ data class DeviceLocation(
 )
 
 enum class DeviceCommand(val wireValue: String) {
+  START_THEFT_MODE("start_theft_mode"),
+  STOP_THEFT_MODE("stop_theft_mode"),
   START_LOST_MODE("start_lost_mode"),
   STOP_LOST_MODE("stop_lost_mode"),
   LOCK_SCREEN("lock_screen"),
