@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+﻿import { useEffect, useState, type FormEvent } from "react";
 import {
   onAuthStateChanged,
   sendEmailVerification,
@@ -34,6 +34,7 @@ import {
   type Device,
   type RemoteCommand,
 } from "./dashboard";
+import { Logo } from "./Logo";
 
 const configError = getFirebaseConfigError();
 
@@ -287,7 +288,7 @@ function App() {
     return (
       <main className="login-layout">
         <section className="login-brand">
-          <div className="brand-mark">P</div>
+          <Logo size={48} />
           <span className="eyebrow">PERSONAL DEVICE RECOVERY</span>
           <h1>Your phone.<br />Back in your hands.</h1>
           <p>Use your PhoneGuard account to check your enrolled devices and request a recovery response.</p>
@@ -314,7 +315,7 @@ function App() {
   if (!emailVerified) {
     return (
       <main className="verify-panel">
-        <div className="brand-mark">P</div>
+        <Logo size={48} />
         <span className="eyebrow">ACCOUNT SECURITY</span>
         <h1>Verify your email</h1>
         <p className="muted">Please verify {user.email ?? "your email address"} before accessing device information.</p>
@@ -332,7 +333,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#" aria-label="PhoneGuard home"><span className="brand-mark small">P</span><span>phoneguard<span className="brand-period">.</span></span></a>
+        <a className="brand" href="#" aria-label="PhoneGuard home"><Logo size={30} /><span>phoneguard<span className="brand-period">.</span></span></a>
         <div className="topbar-right">
           <span className="account-email">{user.email}</span>
           <button className="button button-quiet" onClick={() => void handleSignOut()}>Sign out</button>
@@ -416,7 +417,7 @@ function State({ value, label }: { value: boolean; label: string }) {
 }
 
 function SetupRequired({ message }: { message: string }) {
-  return <main className="verify-panel"><div className="brand-mark">P</div><span className="eyebrow">SETUP REQUIRED</span><h1>Connect the dashboard</h1><p className="muted">{message}</p><p className="muted">See <code>web/README.md</code> for Firebase and Vercel configuration.</p></main>;
+  return <main className="verify-panel"><Logo size={48} /><span className="eyebrow">SETUP REQUIRED</span><h1>Connect the dashboard</h1><p className="muted">{message}</p><p className="muted">See <code>web/README.md</code> for Firebase and Vercel configuration.</p></main>;
 }
 
 function LandingPage({ onSignIn }: { onSignIn: () => void }) {
@@ -424,7 +425,7 @@ function LandingPage({ onSignIn }: { onSignIn: () => void }) {
     <div style={{ minHeight: "100vh", background: "#f5f6f4" }}>
       <header className="landing-topbar">
         <a className="brand" href="#" aria-label="PhoneGuard">
-          <span className="brand-mark small">P</span>
+          <Logo size={30} />
           <span>phoneguard<span className="brand-period">.</span></span>
         </a>
         <button className="btn-signin" onClick={onSignIn}>Sign in</button>
@@ -433,7 +434,7 @@ function LandingPage({ onSignIn }: { onSignIn: () => void }) {
       <div className="landing">
         {/* Hero */}
         <section className="landing-hero">
-          <div className="brand-mark">P</div>
+          <Logo size={48} />
           <h1>Your phone.<br />Protected.</h1>
           <p>Free anti-theft protection for Android. Set up once, recover fast.</p>
         </section>

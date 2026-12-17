@@ -22,7 +22,7 @@ button { cursor: pointer; }
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { height: 74px; padding: 0 max(5.5vw, 24px); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,.82); }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-family: Manrope, sans-serif; font-size: 19px; font-weight: 800; letter-spacing: -.8px; }
-.brand-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; color: #fff; background: #146b44; font: 800 24px Manrope, sans-serif; box-shadow: 0 7px 18px #146b4430; }
+.brand-mark { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 15px; color: #fff; background: #0e5c37; font: 800 24px Manrope, sans-serif; box-shadow: 0 7px 18px #146b4430; overflow: hidden; }
 .brand-mark.small { width: 34px; height: 34px; border-radius: 11px; font-size: 17px; }
 .brand-period { color: #25a66a; }
 .topbar-right, .button-row { display: flex; align-items: center; gap: 16px; }
