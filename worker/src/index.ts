@@ -224,7 +224,7 @@ async function sendDeviceCommand(
     await sendFirebaseMessage(env, accessToken, {
       token: messagingToken,
       data: { command, commandId, ownerUid, deviceId },
-      android: { priority: "HIGH", ttl: "60s" },
+      android: { priority: "HIGH", ttl: "2419200s" },  // 4 weeks — maximum FCM TTL
     });
   } catch (error) {
     await updateDocument(env, accessToken, commandPath, {
