@@ -35,7 +35,7 @@ The deployed Worker allows `http://localhost:5173`, `http://localhost:5174`, `ht
 
 ## Vercel
 
-Import the repository into Vercel and set **Root Directory** to `web`. Vercel detects Vite; the build command is `npm run build` and output directory is `dist`. Add the same `VITE_` values from `.env.local` as Vercel project environment variables, then redeploy. Verify Vercel is deploying the commit containing the latest `web/src/App.tsx` changes. Add the Vercel domain to Firebase Authentication's authorized domains and the Worker CORS allowlist.
+Import the repository into Vercel and set **Root Directory** to `web`. Vercel detects Vite; the build command is `npm run build` and output directory is `dist`. Add the same `VITE_` values from `.env.local` as Vercel project environment variables, then redeploy. For the `phoneguard-1e5da` project only, the dashboard falls back to its public web API key when the key is unset or still equals the `.env.example` placeholder; set the correct Vercel value rather than relying on this fallback. Verify Vercel is deploying the commit containing the latest `web/src/App.tsx` changes. Add the Vercel domain to Firebase Authentication's authorized domains and the Worker CORS allowlist.
 
 ## Behavior and limitations
 

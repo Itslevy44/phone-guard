@@ -4,8 +4,16 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
+const configuredApiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
+const apiKey =
+  import.meta.env.VITE_FIREBASE_PROJECT_ID === "phoneguard-1e5da" &&
+  (!configuredApiKey ||
+    configuredApiKey === "replace-with-your-firebase-web-api-key")
+    ? "AIzaSyAxfvTqtCh2_XE-Z-VKoPFtaXO-JEtk--M"
+    : configuredApiKey;
+
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  apiKey,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
