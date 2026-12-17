@@ -6,7 +6,8 @@
 - Owner-scoped Firestore device registration and the Android Home, Devices and Account tabs.
 - Permission-aware location capture with a last-known fallback and timestamp.
 - Opt-in Lost Mode/alarm handling and a Cloudflare Worker command relay.
-- Worker deployed at `https://phoneguard-command-relay.kiprotichlevy0.workers.dev`; latest deployment version `8a347458-9b1a-4189-afe8-90b6d2d42ce5` (deployed Dec 17 2026 — includes `start_theft_mode`, `stop_theft_mode` and all other commands).
+- Worker deployed at `https://phoneguard-command-relay.kiprotichlevy0.workers.dev`; latest deployment version `82083c97-bc00-4df6-a3dc-1181aebb4337` (FCM TTL set to 4 weeks — 2,419,200 seconds).
+- Offline resilience: `PendingCommandRecovery.kt` queries Firestore for unacknowledged commands on every app start and every network reconnect. `NetworkReconnectReceiver.kt` fires when connectivity is restored. Both are registered in the manifest.
 - Android builds now default to the deployed Worker URL, so omitting the Gradle property cannot silently produce an APK with remote commands disabled. Rebuild and reinstall APKs created before this change.
 - Registered the Firebase Web app “PhoneGuard Dashboard” in project `phoneguard-1e5da` and filled `web/.env.local` with its generated client config plus the Worker URL. The local env file is gitignored.
 - Separate React/Vite owner dashboard in `web/` with verified sign-in, password-reset email, device selection, last-known location, remote-action confirmation, and recent command statuses.

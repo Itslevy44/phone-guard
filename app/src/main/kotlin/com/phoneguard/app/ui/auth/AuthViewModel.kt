@@ -142,6 +142,31 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     }
   }
 
+  fun updateProfile(fullName: String) {
+    val trimmed = fullName.trim()
+    if (trimmed.isBlank()) { showError("Enter your full name."); return }
+    if (trimmed.length > 60) { showError("Name must be 60 characters or fewer."); return }
+    perform {
+      val account = repository.updateProfile(trimmed)
+      updateSession(account)
+      setMessage("Profile updated successfully.", isError = false)
+    }
+  }
+
+  fun changePassword(currentPassword: String, newPassword: String, confirmation: String) {
+    val passwordError = validatePassword(newPassword)
+    when {
+      currentPassword.isBlank() -> { showError("Enter your current password."); return }
+      passwordError != null -> { showError(passwordError); return }
+      newPassword != confirmation -> { showError("New passwords do not match."); return }
+      newPassword == currentPassword -> { showError("New password must be different from the current one."); return }
+    }
+    perform {
+      repository.changePassword(currentPassword, newPassword)
+      setMessage("Password changed. Use your new password next time you sign in.", isError = false)
+    }
+  }
+
   fun signOut() {
     perform {
       repository.signOut()

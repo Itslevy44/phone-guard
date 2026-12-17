@@ -16,16 +16,12 @@ data class RegistrationOutcome(
 
 interface AuthRepository {
   suspend fun currentAccount(): AuthAccount?
-
   suspend fun signIn(email: String, password: String): AuthAccount
-
   suspend fun register(fullName: String, email: String, password: String): RegistrationOutcome
-
   suspend fun saveProfile(fullName: String): AuthAccount
-
+  suspend fun updateProfile(fullName: String): AuthAccount
+  suspend fun changePassword(currentPassword: String, newPassword: String)
   suspend fun resendVerification()
-
   suspend fun sendPasswordReset(email: String)
-
   suspend fun signOut()
 }

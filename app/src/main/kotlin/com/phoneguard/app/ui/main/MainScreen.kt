@@ -31,6 +31,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,6 +50,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,8 +85,10 @@ private enum class DashboardTab(val label: String) {
 fun MainScreen(
   account: AuthAccount,
   onLogout: () -> Unit,
+  onAccountUpdated: (AuthAccount) -> Unit = {},
   modifier: Modifier = Modifier,
   viewModel: MainScreenViewModel? = null,
+  authViewModel: com.phoneguard.app.ui.auth.AuthViewModel? = null,
 ) {
   val appContext = LocalContext.current.applicationContext
   val screenViewModel =
@@ -118,6 +124,24 @@ fun MainScreen(
   var recoveryEmail by remember(account.uid) { mutableStateOf(account.email) }
   var recoveryPassword by remember { mutableStateOf("") }
   val isTheftResponseActive = isLostModeActive || isAlarmActive
+
+  // Update checker
+  var updateInfo by remember { mutableStateOf<com.phoneguard.app.data.UpdateInfo?>(null) }
+  LaunchedEffect(Unit) {
+    updateInfo = com.phoneguard.app.data.UpdateChecker.check()
+  }
+
+  // Profile editing state
+  var showEditProfileDialog by remember { mutableStateOf(false) }
+  var showChangePasswordDialog by remember { mutableStateOf(false) }
+  var editName by remember(account.uid) { mutableStateOf(account.fullName) }
+  var editCurrentPassword by remember { mutableStateOf("") }
+  var editNewPassword by remember { mutableStateOf("") }
+  var editConfirmPassword by remember { mutableStateOf("") }
+  var profileMessage by remember { mutableStateOf<String?>(null) }
+  var profileError by remember { mutableStateOf(false) }
+  var profileBusy by remember { mutableStateOf(false) }
+  val uiScope = rememberCoroutineScope()
 
   fun requestOwnerVerification(actionLabel: String, action: () -> Unit) {
     screenViewModel.clearActionMessage()
@@ -326,6 +350,18 @@ fun MainScreen(
       ),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      // Update banner — shown on every tab when a new version is available
+      updateInfo?.let { info ->
+        if (info.isUpdateAvailable) {
+          item {
+            UpdateBanner(
+              isRequired = info.isUpdateRequired,
+              downloadUrl = info.downloadUrl,
+              appContext = appContext,
+            )
+          }
+        }
+      }
       if (selectedTab == DashboardTab.OVERVIEW) {
         item {
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -853,6 +889,102 @@ fun MainScreen(
     )
   }
 
+  if (showEditProfileDialog) {
+    AlertDialog(
+      onDismissRequest = { if (!profileBusy) { showEditProfileDialog = false; profileMessage = null } },
+      title = { Text("Edit display name") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          OutlinedTextField(
+            value = editName,
+            onValueChange = { editName = it.take(60) },
+            label = { Text("Full name") },
+            singleLine = true,
+            enabled = !profileBusy,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(),
+          )
+          if (profileBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          profileMessage?.let { Text(it, color = if (profileError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+        }
+      },
+      confirmButton = {
+        TextButton(
+          enabled = !profileBusy,
+          onClick = {
+            val trimmed = editName.trim()
+            if (trimmed.isBlank()) { profileMessage = "Name cannot be blank."; profileError = true; return@TextButton }
+            profileBusy = true; profileMessage = null
+            uiScope.launch {
+              try {
+                val updated = FirebaseAuthRepository().updateProfile(trimmed)
+                profileMessage = "Name updated successfully."
+                profileError = false
+                showEditProfileDialog = false
+                profileBusy = false
+                onAccountUpdated(updated)
+              } catch (e: Exception) {
+                profileMessage = e.message ?: "Could not update name."
+                profileError = true
+                profileBusy = false
+              }
+            }
+          },
+        ) { Text(if (profileBusy) "Saving…" else "Save") }
+      },
+      dismissButton = {
+        TextButton(enabled = !profileBusy, onClick = { showEditProfileDialog = false; profileMessage = null }) { Text("Cancel") }
+      },
+    )
+  }
+
+  if (showChangePasswordDialog) {
+    AlertDialog(
+      onDismissRequest = { if (!profileBusy) { showChangePasswordDialog = false; profileMessage = null; editCurrentPassword = ""; editNewPassword = ""; editConfirmPassword = "" } },
+      title = { Text("Change password") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          com.phoneguard.app.ui.auth.AuthPasswordField(value = editCurrentPassword, onValueChange = { editCurrentPassword = it }, label = "Current password", enabled = !profileBusy)
+          com.phoneguard.app.ui.auth.AuthPasswordField(value = editNewPassword, onValueChange = { editNewPassword = it }, label = "New password (8+ characters)", enabled = !profileBusy)
+          com.phoneguard.app.ui.auth.AuthPasswordField(value = editConfirmPassword, onValueChange = { editConfirmPassword = it }, label = "Confirm new password", enabled = !profileBusy)
+          if (profileBusy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+          profileMessage?.let { Text(it, color = if (profileError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+        }
+      },
+      confirmButton = {
+        TextButton(
+          enabled = !profileBusy,
+          onClick = {
+            when {
+              editCurrentPassword.isBlank() -> { profileMessage = "Enter your current password."; profileError = true; return@TextButton }
+              editNewPassword.length < 8 -> { profileMessage = "New password must be at least 8 characters."; profileError = true; return@TextButton }
+              editNewPassword != editConfirmPassword -> { profileMessage = "New passwords do not match."; profileError = true; return@TextButton }
+              editNewPassword == editCurrentPassword -> { profileMessage = "New password must differ from current."; profileError = true; return@TextButton }
+            }
+            profileBusy = true; profileMessage = null
+            uiScope.launch {
+              try {
+                FirebaseAuthRepository().changePassword(editCurrentPassword, editNewPassword)
+                profileMessage = "Password changed successfully."
+                profileError = false
+                showChangePasswordDialog = false
+                editCurrentPassword = ""; editNewPassword = ""; editConfirmPassword = ""
+                profileBusy = false
+              } catch (e: Exception) {
+                profileMessage = e.message ?: "Could not change password. Check your current password."
+                profileError = true
+                profileBusy = false
+              }
+            }
+          },
+        ) { Text(if (profileBusy) "Saving…" else "Change password") }
+      },
+      dismissButton = {
+        TextButton(enabled = !profileBusy, onClick = { showChangePasswordDialog = false; profileMessage = null; editCurrentPassword = ""; editNewPassword = ""; editConfirmPassword = "" }) { Text("Cancel") }
+      },
+    )
+  }
+
   pendingProtectedAction?.let {
     AlertDialog(
       onDismissRequest = {
@@ -995,6 +1127,57 @@ fun MainScreen(
         }
       },
     )
+  }
+}
+
+@Composable
+private fun UpdateBanner(
+  isRequired: Boolean,
+  downloadUrl: String,
+  appContext: android.content.Context,
+) {
+  Card(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(14.dp),
+    colors = CardDefaults.cardColors(
+      containerColor = if (isRequired) MaterialTheme.colorScheme.errorContainer
+      else MaterialTheme.colorScheme.primaryContainer,
+    ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          if (isRequired) "Update required" else "Update available",
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = if (isRequired) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Text(
+          if (isRequired) "You must update PhoneGuard to continue using remote features."
+          else "A new version of PhoneGuard is available.",
+          style = MaterialTheme.typography.bodySmall,
+          color = if (isRequired) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+      }
+      TextButton(
+        onClick = {
+          appContext.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(downloadUrl))
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        },
+      ) {
+        Text(
+          "Update",
+          fontWeight = FontWeight.Bold,
+          color = if (isRequired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        )
+      }
+    }
   }
 }
 

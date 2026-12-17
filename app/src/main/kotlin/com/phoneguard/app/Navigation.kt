@@ -127,6 +127,10 @@ fun MainNavigation() {
           MainScreen(
             account = signedInAccount.account,
             onLogout = authViewModel::signOut,
+            onAccountUpdated = { updated ->
+              // Refresh the session so the new name appears immediately
+              authViewModel.refreshVerification()
+            },
           )
           } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

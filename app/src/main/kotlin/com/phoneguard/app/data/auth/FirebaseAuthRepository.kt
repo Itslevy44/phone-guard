@@ -1,5 +1,6 @@
 package com.phoneguard.app.data.auth
 
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
@@ -106,6 +107,24 @@ class FirebaseAuthRepository(
       user.sendEmailVerification().await()
     }
     return AuthAccount(user.uid, email, fullName, user.isEmailVerified, profileSaved = true)
+  }
+
+  override suspend fun updateProfile(fullName: String): AuthAccount {
+    val user = auth.currentUser ?: error("Sign in again to update your profile.")
+    val trimmed = fullName.trim()
+    if (trimmed.isBlank()) error("Enter your full name.")
+    user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(trimmed).build()).await()
+    saveUserProfile(user.uid, trimmed, user.email.orEmpty())
+    return AuthAccount(user.uid, user.email.orEmpty(), trimmed, user.isEmailVerified, true)
+  }
+
+  override suspend fun changePassword(currentPassword: String, newPassword: String) {
+    val user = auth.currentUser ?: error("Sign in again to change your password.")
+    val email = user.email ?: error("No email on this account.")
+    // Re-authenticate first (Firebase requires this for sensitive operations)
+    val credential = EmailAuthProvider.getCredential(email, currentPassword)
+    user.reauthenticate(credential).await()
+    user.updatePassword(newPassword).await()
   }
 
   override suspend fun resendVerification() {

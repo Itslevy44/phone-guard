@@ -33,6 +33,13 @@ const commandNames = new Set([
 const stopCommands = new Set(["stop_theft_mode", "stop_lost_mode", "stop_alarm"]);
 const deviceIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Rate limiting: in-memory per-IP counters (reset per Worker isolate lifetime, ~30s)
+// Provides basic abuse protection without an external KV store.
+const rateLimitCounters = new Map<string, { count: number; resetAt: number }>();
+const RATE_WINDOW_MS = 60_000; // 1 minute
+const RATE_LIMIT_COMMANDS = 20; // max 20 commands per IP per minute
+const RATE_LIMIT_APK = 10;      // max 10 APK downloads per IP per minute
 const firebaseAuthKeys = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
 );
@@ -58,7 +65,35 @@ class HttpError extends Error {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const origin = request.headers.get("origin");
-    if (new URL(request.url).pathname !== "/sendDeviceCommand") {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    // ── APK download proxy (hides GitHub URL from users) ─────────────────
+    if (path === "/download/app") {
+      const clientIp = request.headers.get("cf-connecting-ip") ?? "unknown";
+      if (isRateLimited(clientIp, "apk", RATE_LIMIT_APK)) {
+        return withCors(jsonResponse({ message: "Too many download requests. Try again soon." }, 429), origin, env);
+      }
+      return Response.redirect(
+        "https://github.com/Itslevy44/phone-guard/releases/latest/download/app-debug.apk",
+        302,
+      );
+    }
+
+    // ── Version check (used by the app to detect updates) ────────────────
+    if (path === "/version") {
+      if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }), origin, env);
+      return withCors(
+        new Response(JSON.stringify({ version: CURRENT_VERSION, minVersion: MIN_VERSION }), {
+          status: 200,
+          headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
+        }),
+        origin,
+        env,
+      );
+    }
+
+    if (path !== "/sendDeviceCommand") {
       return withCors(jsonResponse({ message: "Not found." }, 404), origin, env);
     }
     if (request.method === "OPTIONS") {
@@ -73,6 +108,16 @@ export default {
     }
     if (Number(request.headers.get("content-length") ?? 0) > 4096) {
       return withCors(jsonResponse({ message: "The request is too large." }, 413), origin, env);
+    }
+
+    // ── Rate limit commands per IP ────────────────────────────────────────
+    const clientIp = request.headers.get("cf-connecting-ip") ?? "unknown";
+    if (isRateLimited(clientIp, "cmd", RATE_LIMIT_COMMANDS)) {
+      return withCors(
+        jsonResponse({ message: "Too many requests. Wait a moment and try again." }, 429),
+        origin,
+        env,
+      );
     }
 
     try {
@@ -384,4 +429,21 @@ function jsonResponse(body: Record<string, string>, status: number): Response {
       "x-content-type-options": "nosniff",
     },
   });
+}
+
+// Version constants — bump CURRENT_VERSION when you publish a new APK to GitHub Releases.
+// MIN_VERSION forces an update (app will block usage until updated).
+const CURRENT_VERSION = "1.0.0";
+const MIN_VERSION = "1.0.0";
+
+function isRateLimited(ip: string, bucket: string, limit: number): boolean {
+  const key = `${bucket}:${ip}`;
+  const now = Date.now();
+  const entry = rateLimitCounters.get(key);
+  if (!entry || now > entry.resetAt) {
+    rateLimitCounters.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > limit;
 }

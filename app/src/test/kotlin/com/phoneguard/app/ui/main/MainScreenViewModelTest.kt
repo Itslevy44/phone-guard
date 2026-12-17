@@ -355,6 +355,11 @@ private class FakeAuthRepository(
   override suspend fun saveProfile(fullName: String): AuthAccount =
     error("Profile saving is not used by these tests.")
 
+  override suspend fun updateProfile(fullName: String): AuthAccount =
+    AuthAccount(signedInUid, "owner@example.com", fullName.trim(), emailVerified = true)
+
+  override suspend fun changePassword(currentPassword: String, newPassword: String) = Unit
+
   override suspend fun resendVerification() = Unit
 
   override suspend fun sendPasswordReset(email: String) = Unit

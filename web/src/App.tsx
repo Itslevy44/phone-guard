@@ -88,6 +88,10 @@ function App() {
   const [verificationSent, setVerificationSent] = useState(false);
   const [passwordResetSent, setPasswordResetSent] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
+  const [authFailures, setAuthFailures] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const isAuthLocked = Date.now() < lockedUntil;
+  const lockoutSeconds = Math.ceil((lockedUntil - Date.now()) / 1000);
 
   useEffect(() => {
     if (!auth) {
@@ -155,11 +159,20 @@ function App() {
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAuthError("");
+    if (isAuthLocked) { setAuthError(`Too many failed attempts. Wait ${lockoutSeconds}s.`); return; }
     try {
       if (!auth) throw new Error("Firebase is not configured for this dashboard.");
       await signInWithEmailAndPassword(auth, email.trim(), password);
+      setAuthFailures(0);
     } catch (error) {
-      setAuthError(errorMessage(error));
+      const failures = authFailures + 1;
+      setAuthFailures(failures);
+      if (failures >= 5) {
+        setLockedUntil(Date.now() + 60_000);
+        setAuthError("Too many failed attempts. Please wait 60 seconds before trying again.");
+      } else {
+        setAuthError(errorMessage(error));
+      }
     }
   }
 
@@ -303,7 +316,7 @@ function App() {
             <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
             {authError && <p className="inline-error" role="alert">{authError}</p>}
             {passwordResetSent && <p className="inline-success" role="status">If that account exists, Firebase has sent a password reset email.</p>}
-            <button className="button button-primary full-width" type="submit">Sign in securely <span aria-hidden="true">→</span></button>
+            <button className="button button-primary full-width" type="submit" disabled={isAuthLocked}>Sign in securely <span aria-hidden="true">→</span></button>
           </form>
           <button className="text-button" type="button" onClick={() => void handlePasswordReset()}>Forgot password?</button>
           <p className="login-footnote">New accounts are created in the PhoneGuard app.</p>
