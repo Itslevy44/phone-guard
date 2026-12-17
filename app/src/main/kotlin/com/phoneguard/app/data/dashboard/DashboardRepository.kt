@@ -17,6 +17,7 @@ data class RegisteredDevice(
   val remoteLockEnabled: Boolean = false,
   val isAlarmActive: Boolean = false,
   val isLostModeActive: Boolean = false,
+  val batteryLevel: Int? = null,
 )
 
 data class DeviceLocation(

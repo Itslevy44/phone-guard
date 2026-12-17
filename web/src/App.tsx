@@ -30,6 +30,7 @@ import {
   lostPhoneCommands,
   locationUrl,
   locationCardLabel,
+  batteryLabel,
   type Device,
   type RemoteCommand,
 } from "./dashboard";
@@ -48,6 +49,7 @@ function mapDevice(id: string, data: DocumentData): Device {
     remoteLockEnabled: data.remoteLockEnabled === true,
     isLostModeActive: data.isLostModeActive === true,
     isAlarmActive: data.isAlarmActive === true,
+    batteryLevel: typeof data.batteryLevel === "number" ? data.batteryLevel : null,
     locationLatitude: typeof latitude === "number" ? latitude : null,
     locationLongitude: typeof longitude === "number" ? longitude : null,
     locationUpdatedAt: asDate(data.locationUpdatedAt),
@@ -368,7 +370,7 @@ function App() {
                     <div className="location-copy"><span className="eyebrow">{locationCardLabel(selectedDevice)}</span><strong>{selectedDevice.locationLatitude !== null && selectedDevice.locationLongitude !== null ? `${selectedDevice.locationLatitude.toFixed(5)}, ${selectedDevice.locationLongitude.toFixed(5)}` : "No location shared yet"}</strong><small>{selectedDevice.isLostModeActive ? "Live · updated " : "Updated "}{formatDate(selectedDevice.locationUpdatedAt)}</small></div>
                     {locationUrl(selectedDevice) && <a className="button button-secondary map-button" href={locationUrl(selectedDevice)!} target="_blank" rel="noreferrer">Open map <span aria-hidden="true">↗</span></a>}
                   </div>
-                  <p className="last-seen">Last registered with PhoneGuard: {formatDate(selectedDevice.lastSeen)}</p>
+                  <p className="last-seen">{batteryLabel(selectedDevice)} · Last registered with PhoneGuard: {formatDate(selectedDevice.lastSeen)}</p>
                   <div className="control-section">
                     <div className="control-heading"><div><h3>Recovery actions</h3><p>Requests are sent securely to the enrolled phone.</p></div><span className="relay-note">PHONE MUST BE ONLINE</span></div>
                     <div className="action-grid">

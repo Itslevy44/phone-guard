@@ -5,6 +5,7 @@ import {
   commandStatusLabel,
   locationUrl,
   locationCardLabel,
+  batteryLabel,
   lostPhoneCommands,
 } from "./dashboard";
 
@@ -41,6 +42,12 @@ describe("dashboard formatting", () => {
   it("labels the location card as live while Theft Mode is active", () => {
     expect(locationCardLabel({ isLostModeActive: true })).toBe("LIVE LOCATION · THEFT MODE ACTIVE");
     expect(locationCardLabel({ isLostModeActive: false })).toBe("LAST KNOWN LOCATION");
+  });
+
+  it("reports the device battery level reported by the phone", () => {
+    expect(batteryLabel({ batteryLevel: 87 })).toBe("Battery 87%");
+    expect(batteryLabel({ batteryLevel: null })).toBe("Battery unknown");
+    expect(batteryLabel({ batteryLevel: Number.NaN })).toBe("Battery unknown");
   });
 
   it("only requests screen lock in the lost-phone flow when the owner enabled it", () => {

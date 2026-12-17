@@ -7,6 +7,7 @@ export interface Device {
   remoteLockEnabled: boolean;
   isLostModeActive: boolean;
   isAlarmActive: boolean;
+  batteryLevel: number | null;
   locationLatitude: number | null;
   locationLongitude: number | null;
   locationUpdatedAt: Date | null;
@@ -81,6 +82,13 @@ export function lostPhoneCommands(device: Pick<Device, "remoteLockEnabled">): st
     "start_theft_mode",
     ...(device.remoteLockEnabled ? ["lock_screen"] : []),
   ];
+}
+
+export function batteryLabel(device: Pick<Device, "batteryLevel">): string {
+  const level = device.batteryLevel;
+  return typeof level === "number" && Number.isFinite(level)
+    ? `Battery ${Math.round(level)}%`
+    : "Battery unknown";
 }
 
 export function locationCardLabel(device: Pick<Device, "isLostModeActive">): string {

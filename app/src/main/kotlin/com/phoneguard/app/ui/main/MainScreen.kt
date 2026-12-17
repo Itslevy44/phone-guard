@@ -512,7 +512,7 @@ fun MainScreen(
 
         item {
           Text(
-            "Remote tracking and alarms work only on devices where the owner explicitly enables Remote Protection.",
+            "Enable Remote Protection on each phone you want to locate or alarm remotely. Theft Mode stops only after owner verification.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -1070,6 +1070,13 @@ private fun DeviceCard(
           if (modelName.isNotBlank()) {
             Text(modelName, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
+          device.batteryLevel?.let {
+            Text(
+              "Battery $it%",
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              style = MaterialTheme.typography.labelMedium,
+            )
+          }
         }
         if (device.isThisDevice) {
           Surface(
@@ -1108,7 +1115,8 @@ private fun DeviceCard(
             )
             device.locationUpdatedAt?.let { updatedAt ->
               Text(
-                "Updated ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(updatedAt)} · Not live",
+                "Updated ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(updatedAt)}" +
+                  if (device.isLostModeActive) " · Live" else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -1178,14 +1186,11 @@ private fun DeviceCard(
         }
         Text(
           when {
-            device.remoteLockEnabled && device.isThisDevice && isScreenLockAdminActive ->
-              "Remote screen lock is enabled. Keep a secure PIN, pattern, or password set."
-            device.remoteLockEnabled && device.isThisDevice ->
-              "Remote screen lock is enabled in your account, but Android admin access is off. Re-enable it on this phone."
+            device.remoteLockEnabled && !isScreenLockAdminActive ->
+              "Screen lock is enabled, but Android admin access is off on this phone. Re-enable it here."
             device.remoteLockEnabled ->
-              "Remote screen lock was enabled on this phone. It requires its Android admin access and a secure screen lock to remain active."
-            else ->
-              "Remote screen locking is optional and requires Android admin consent plus a secure screen lock. Revoke PhoneGuard in Android security settings if you no longer want its admin permission."
+              "Screen lock is enabled. Keep a secure PIN, pattern, or password set."
+            else -> ""
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1205,46 +1210,30 @@ private fun DeviceCard(
         color = if (device.remoteProtectionEnabled) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      if (device.remoteProtectionEnabled) {
-        if (device.remoteLockEnabled) {
-          OutlinedButton(
-            onClick = { onRemoteCommand(DeviceCommand.LOCK_SCREEN) },
-            enabled = !isBusy,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("Lock screen now")
-          }
+      if (!device.isThisDevice && device.remoteProtectionEnabled) {
+        Button(
+          onClick = { onRemoteCommand(DeviceCommand.START_THEFT_MODE) },
+          enabled = !isBusy,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Text("Report this phone lost")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(
-            onClick = { onRemoteCommand(DeviceCommand.START_LOST_MODE) },
-            enabled = !isBusy,
-            modifier = Modifier.weight(1f),
-          ) {
-            Text("Start Lost Mode")
+          if (device.remoteLockEnabled) {
+            OutlinedButton(
+              onClick = { onRemoteCommand(DeviceCommand.LOCK_SCREEN) },
+              enabled = !isBusy,
+              modifier = Modifier.weight(1f),
+            ) {
+              Text("Lock screen")
+            }
           }
           OutlinedButton(
-            onClick = { onRemoteCommand(DeviceCommand.STOP_LOST_MODE) },
+            onClick = { onRemoteCommand(DeviceCommand.STOP_THEFT_MODE) },
             enabled = !isBusy,
             modifier = Modifier.weight(1f),
           ) {
-            Text("Stop Lost Mode")
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Button(
-            onClick = { onRemoteCommand(DeviceCommand.TRIGGER_ALARM) },
-            enabled = !isBusy,
-            modifier = Modifier.weight(1f),
-          ) {
-            Text("Trigger alarm")
-          }
-          OutlinedButton(
-            onClick = { onRemoteCommand(DeviceCommand.STOP_ALARM) },
-            enabled = !isBusy,
-            modifier = Modifier.weight(1f),
-          ) {
-            Text("Stop alarm")
+            Text("Mark recovered")
           }
         }
       }

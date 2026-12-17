@@ -57,6 +57,7 @@ class FirebaseDashboardRepository(
         remoteLockEnabled = document.getBoolean("remoteLockEnabled") == true,
         isAlarmActive = document.getBoolean("isAlarmActive") == true,
         isLostModeActive = document.getBoolean("isLostModeActive") == true,
+        batteryLevel = document.getLong("batteryLevel")?.toInt(),
       )
     }
   }
@@ -83,7 +84,7 @@ class FirebaseDashboardRepository(
       }
 
       val data =
-        mutableMapOf<String, Any>(
+        mutableMapOf<String, Any?>(
           "installationId" to installationId,
           "deviceName" to displayName,
           "manufacturer" to manufacturer,
@@ -91,6 +92,7 @@ class FirebaseDashboardRepository(
           "androidVersion" to Build.VERSION.RELEASE.orEmpty(),
           "isOnline" to true,
           "fcmToken" to messagingToken,
+          "batteryLevel" to readBatteryLevel(),
           "remoteProtectionEnabled" to (existing.getBoolean("remoteProtectionEnabled") == true),
           "remoteLockEnabled" to (existing.getBoolean("remoteLockEnabled") == true),
           "lastSeen" to FieldValue.serverTimestamp(),
@@ -132,6 +134,7 @@ class FirebaseDashboardRepository(
         mapOf(
           "locationLatitude" to location.latitude,
           "locationLongitude" to location.longitude,
+          "batteryLevel" to readBatteryLevel(),
           "locationUpdatedAt" to (location.capturedAt?.let { com.google.firebase.Timestamp(it) }
             ?: FieldValue.serverTimestamp()),
         )
@@ -243,6 +246,14 @@ class FirebaseDashboardRepository(
       .update("isLostModeActive", isActive)
       .await()
   }
+
+  private fun readBatteryLevel(): Int? =
+    runCatching {
+      val batteryManager =
+        appContext.getSystemService(android.content.Context.BATTERY_SERVICE)
+          as android.os.BatteryManager
+      batteryManager.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }.getOrNull()?.takeIf { it in 0..100 }
 
   private companion object {
     const val USERS_COLLECTION = "users"
